@@ -3,7 +3,12 @@ import type { PreparedRecording } from './follow-along';
 import { requestMicrophoneStream } from './microphone-access';
 import { VoiceTurnEnd } from './voice-turn';
 
-export interface RecordingTurnOptions { finishOnSilence?: boolean; onLevel?:(level:number)=>void; onFinishing?:()=>void }
+export interface RecordingTurnOptions {
+  finishOnSilence?: boolean;
+  keepShortTakes?: boolean;
+  onLevel?: (level: number) => void;
+  onFinishing?: () => void;
+}
 
 /** In-memory MediaRecorder only: no uploads, storage, recognition or scoring. */
 export async function prepareBrowserRecording(signal: AbortSignal, options: RecordingTurnOptions = {}): Promise<PreparedRecording> {
@@ -55,7 +60,9 @@ export async function prepareBrowserRecording(signal: AbortSignal, options: Reco
     recorder.ondataavailable = event => { if (!closed && event.data.size) chunks.push(event.data); };
     recorder.onstop = () => {
       // Level detection only distinguishes an empty take; it does not assess the word.
-      const blob = submitted && voicedFrames >= 2 && (!options.finishOnSilence || detectedVoice) ? new Blob(chunks, { type: recorder!.mimeType }) : null;
+      const heardVoice = voicedFrames >= 2 && (!options.finishOnSilence || detectedVoice);
+      const blob = submitted && chunks.length && (options.keepShortTakes || heardVoice)
+        ? new Blob(chunks, { type: recorder!.mimeType }) : null;
       cleanup(); settle?.(blob);
     };
     recorder.onerror = () => { cleanup(); rejectRecording?.(new Error('录音中断。')); };

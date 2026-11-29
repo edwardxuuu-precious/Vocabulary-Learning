@@ -21,6 +21,42 @@
 
 根目录只保留启动、构建、依赖和协作入口。历史实现用 Git 追溯，任务与隔离证据保留；可重新生成的旧构建与解压副本依赖不属于证据真源。
 
+## 五词试用的本机启动
+
+`scripts/auto-oral-preview/` 使用独立的 localhost 服务。第一次准备 Python 3.11 虚拟环境和已固定版本的 [Wav2Vec2](https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft)、[Charsiu](https://github.com/lingjzhu/charsiu) 与 [OpenPronounce](https://huggingface.co/OpenPronounce/wav2vec2-base-phones-en) 音素模型。前两种负责常规判断，第三种复核 `black`。整词复核另用 [Vosk 英语小模型](https://alphacephei.com/vosk/models) `vosk-model-small-en-us-0.15`。将模型解压到 `$wordModel` 所指的 ASCII 本机绝对路径，模型文件 `am/final.mdl` 位于该目录内。
+
+```powershell
+$trial = Join-Path $PWD 'artifacts/auto-oral-preview'
+$wordModel = Join-Path $env:LOCALAPPDATA 'WordPlayroom/speech-models/vosk-model-small-en-us-0.15'
+python -m venv "$trial/venv"
+$trialPython = Join-Path $trial 'venv/Scripts/python.exe'
+& $trialPython -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+& $trialPython -m pip install transformers==4.51.3 numpy==2.2.6 onnxruntime==1.22.0 vosk==0.3.45
+& $trialPython scripts/auto-oral-preview/prepare-model.py $trial
+node --import tsx scripts/auto-oral-preview/server.ts "--source=$PWD/data" "--runtime=$trial" "--python=$trialPython" "--word-model=$wordModel" --port=8898
+```
+
+在同一台电脑的 Chrome 或 Edge 打开 `http://127.0.0.1:8898/`，允许录音。五词和批准图片来自正式词包的只读查询。朗读录音由本机模型处理，试用结果保存在该浏览器。
+
+在试用地址后加 `?retest=be` 可单独验证 `be`。已有结果可以续用，尚在进行的轮次会优先恢复。
+
+`?phrase=black` 打开 `Read black again.` 的一次短句复测。识别定位句中的目标词后核对关键音，结果使用独立的浏览器记录。入口依赖本机整词模型就绪。
+
+### 儿童判音补判试用
+
+在上方五词环境准备完成后，单独准备 [Pasketti 模型](https://huggingface.co/drivendata/pasketti-phonetic) 和 CMU 发音词典。模型固定版本，运行只加载本机文件。词典自动生成目标读音和一音差的对照读音。
+
+```powershell
+$childReview = Join-Path $PWD 'artifacts/pasketti-word-preview'
+& $trialPython scripts/auto-oral-preview/prepare-model.py $childReview --pasketti
+& $trialPython -m pip install --target "$childReview/deps" transformers==4.57.6
+node --import tsx scripts/auto-oral-preview/server.ts "--source=$PWD/data" "--runtime=$trial" "--python=$trialPython" "--word-model=$wordModel" "--pasketti-runtime=$childReview" --port=8915
+```
+
+打开 [儿童判音补判试用](http://127.0.0.1:8915/)。`/trial/health` 中 `childReview:true` 表示补判模型已就绪。单词录音由「说完了」或 20 秒上限收尾。只有有效录音待确认时才送入儿童模型复核，结果沿用原题反馈和一次重录的流程。反馈和逐词详情显示可用的识别候选与音素，逐词详情还显示服务端用时。
+
+`/trial/health` 的 `wordComparison` 显示整词复核是否已加载。两路音素没有一致确认时，比较开放识别和包含相近词、未知项的词表。两边都支持目标并有关键音证据时可补判通过。两边都明确指向同一相近词且有相应关键音时，将单路音素通过留给复测。
+
 ## 技术框架与调用方向
 
 React 19 + TypeScript + Vite 构建儿童和家长界面；Node.js 24 本机 HTTP 服务提供 API、静态页面和私有媒体访问，SQLite 保存事实。`shared/` 的纯函数负责冻结学习编排、校验目标与素材、计算复习和成长，前后端共用合同。

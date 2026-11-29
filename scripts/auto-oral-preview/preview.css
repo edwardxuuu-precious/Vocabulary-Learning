@@ -1,0 +1,57 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--ui-font, "Segoe UI", "Microsoft YaHei UI", sans-serif); color: #243654; }
+.five-oral { min-height: 100vh; padding: 28px 16px 48px; }
+.five-shell { max-width: 1000px; }
+.five-intro { margin: 8px 0 20px; }
+.five-intro h1 { margin: 8px 0; font-size: clamp(30px, 5vw, 46px); line-height: 1.12; }
+.five-intro p { color: #4f607c; font-size: 17px; margin: 8px 0; }
+.five-mode { color: #5147a5; font-size: 14px; font-weight: 700; }
+.five-entry { padding: clamp(16px, 3.5vw, 30px); background: #fff; border: 1px solid #dce4f3; border-radius: 24px; }
+.five-words { padding: 0; margin: 0 0 22px; list-style: none; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; }
+.five-words li { max-width: 166px; display: grid; text-align: center; gap: 7px; justify-items: center; }
+.five-words img { display: block; width: 100%; max-height: 112px; aspect-ratio: 1; object-fit: cover; border-radius: 13px; }
+.five-words strong { font-size: 18px; }
+.five-privacy { margin: 0 0 19px; color: #455570; font-size: 15px; line-height: 1.6; }
+.five-question { margin-top: 22px; }
+.five-question .ui-task-heading { padding: clamp(16px, 3vw, 27px) clamp(16px, 4vw, 38px) 4px; }
+.five-question .quest-question-body { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 20px; align-items: center; text-align: center; padding: clamp(16px, 4vw, 38px); }
+.five-question .quest-word { width: 100%; margin: 0; }
+.five-phrase strong { font-size: clamp(1.5rem, 5vw, 2.5rem); white-space: normal; }
+.five-mic { display: grid; justify-items: center; gap: 10px; }
+.five-feedback-slot { align-self: stretch; width: 100%; }
+.five-feedback-slot:empty { display: none; }
+.five-feedback {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 5px;
+  min-height: 52px; padding: 8px 12px; border-radius: 14px;
+  font-size: clamp(20px, 3vw, 27px); line-height: 1.25; font-weight: 750; color: #3e5285; background: #ebeffa;
+}
+.five-feedback[data-verdict="pass"] { color: #20583c; background: #e2f5e9; }
+.five-feedback[data-verdict="practice"], .five-feedback[data-verdict="retry"] { color: #765017; background: #fdf0d8; }
+.five-feedback-detail { margin: 0.5rem 0 0; font-size: 1rem; line-height: 1.5; color: #344866; }
+.five-reading-evidence { margin-top: 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: #344866; overflow-wrap: anywhere; }
+.five-reading-evidence p { margin: 0.25rem 0; }
+.five-mic .quest-primary { min-height: 52px; }
+.five-level { width: min(100%, 150px); height: 12px; }
+.five-recording-status { font-size: 15px; color: #405576; margin: 0; }
+.five-question-actions { border-top: 1px solid #edf0f7; padding: 12px clamp(16px, 4vw, 38px); }
+.five-question-actions button { min-height: 44px; }
+.five-totals, .five-report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+.five-totals span, .five-mark { color: #475775; background: #e8edf7; border-radius: 10px; padding: 6px 9px; font-size: 14px; }
+.five-totals [data-verdict="pass"], .five-mark[data-verdict="pass"] { color: #24634a; background: #e3f5ea; }
+.five-totals [data-verdict="practice"], .five-mark[data-verdict="practice"] { color: #78541d; background: #fbefd8; }
+.five-report { padding-block: 5px; }
+.five-report details + details { border-top: 1px solid #e5eaf5; }
+.five-report summary { cursor: pointer; padding: 10px 0; line-height: 28px; }
+.five-report summary strong { display: inline-block; min-width: 68px; font-size: 18px; }
+.five-report summary > span { margin-right: 10px; }
+.five-report ol { color: #405471; margin: 6px 0 15px; padding-left: 28px; overflow-wrap: anywhere; }
+.five-report li + li { margin-top: 8px; }
+.five-report p { margin-block: 4px; }
+.five-loading { text-align: center; font-size: 17px; }
+@media (max-width: 600px) {
+  .five-oral {padding: 14px 12px 30px; }
+  .five-question .quest-question-body { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .five-words { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .five-report summary strong { min-width: 50px; }
+  .five-report summary > span { margin-right: 4px; }
+}
