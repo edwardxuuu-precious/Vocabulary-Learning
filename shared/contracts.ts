@@ -48,6 +48,9 @@ export interface LearningActivity { id: string; wordId: string; step: LearningSt
 export interface ActivityState { heard?: boolean; revealed?: boolean; hinted?: boolean; audioUnavailable?: boolean; concealed?: boolean; optionsVisible?: boolean; heardOptionIds?: string[]; selectedId?: string; outcome?: 'correct' | 'try' | 'practice'; selectedIds?: string[]; uncoveredTiles?: number[]; drawing?: string; composed?: boolean; handedOver?: boolean; gesture?: boolean; guessId?: string; letterPath?: number[]; gameMoves?: string[]; gamePlaced?: Record<string,string>; gameFocus?: string; gameStage?: number; gameText?: string; gamePositions?: number[] }
 export type ActivityAction = 'rules-seen' | 'rules-help' | 'listen' | 'choose' | 'reveal' | 'skip' | 'next' | 'audio-failed' | 'conceal' | 'show-options' | 'listen-option' | 'pick' | 'undo' | 'submit' | 'uncover' | 'draw' | 'compare' | 'finish' | 'compose' | 'hand-over' | 'guess' | 'letter' | 'tap' | 'place' | 'run' | 'reset' | 'swap' | 'guide' | 'clue';
 export interface PracticeRecordingTarget { sessionId: string; activityId: string; planVersion?: 1 | 2 | 3 }
+/** Ephemeral guidance for one saved practice take. Never a score or a transcript. */
+export type PracticeFeedback = 'matched' | 'close' | 'different' | 'unclear' | 'unavailable' | 'timeout';
+export interface PracticeFeedbackReply { takeId: string; feedback: PracticeFeedback }
 export interface PracticeRecording extends PracticeRecordingTarget { id: string; word: GameWord; kind: LearningActivity['kind']; step: LearningStep; mode: 'read' | 'recall' | 'follow'; round: number; createdAt: string; seconds: number; bytes: number; sha256: string; status: 'ready' | 'missing' }
 export type Theme = string;
 export type AssetStatus = 'draft' | 'generating' | 'review' | 'approved' | 'error';

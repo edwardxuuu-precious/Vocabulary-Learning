@@ -1,5 +1,8 @@
 """Run with the assessment worker's local Python runtime."""
 import importlib.util
+import base64
+import io
+import wave
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -13,6 +16,73 @@ spec.loader.exec_module(worker)
 
 
 class SplitReadingTest(unittest.TestCase):
+    def test_only_an_explicit_practice_repeat_slows_the_unprompted_pair(self):
+        audio = worker.np.arange(8000, dtype="<i2")
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as stream:
+            stream.setparams((1, 2, 16000, 0, "NONE", ""))
+            stream.writeframes(audio.tobytes())
+        message = {"language": "en", "audio": base64.b64encode(buffer.getvalue()).decode("ascii")}
+        with patch.object(worker, "initial_readings", return_value=[]) as listen:
+            worker.recognize(None, {}, None, message, first_pass=True)
+            original = listen.call_args.args[2]
+            self.assertEqual(len(original), len(audio))
+            worker.recognize(None, {}, None, dict(message, turnCheck={"mode": "practice-slow"}), first_pass=True)
+            self.assertEqual(len(listen.call_args.args[2]), 8889)
+            self.assertEqual(listen.call_count, 2)
+            worker.recognize(None, {}, None, message, first_pass=True)
+            worker.np.testing.assert_array_equal(listen.call_args.args[2], original)
+
+    def test_practice_word_preserves_a_reliable_prepared_reading_without_rerunning_the_first_pair(self):
+        model, sense, vosk, prepared = object(), {}, object(), object()
+        audio = worker.np.array([.08, -.01, .4], dtype="float32")
+        with patch.object(worker, "speech_window", return_value=prepared), \
+                patch.object(worker, "decode_window") as decode:
+            decode.return_value = {"evidence": [{"engine": "whisper", "text": "cloud"}]}
+            answer = worker.recognize_evidence(model, sense, vosk, audio, "en", turn_mode="practice-word")
+            decode.assert_called_once()
+            self.assertIs(decode.call_args.args[3], prepared)
+            self.assertEqual(decode.call_args.kwargs, {"initial": []})
+            self.assertIs(answer, decode.return_value)
+
+    def test_weak_prepared_word_retries_at_natural_level_and_returns_only_one_engine(self):
+        prepared = object()
+        audio = worker.np.array([.08, -.01, .4], dtype="float32")
+        usable = {"evidence": [{"engine": "whisper", "text": "word"}]}
+        with patch.object(worker, "speech_window", return_value=prepared), \
+                patch.object(worker, "decode_window", side_effect=[{"evidence": []}, usable]) as decode:
+            answer = worker.recognize_evidence(None, {}, None, audio, "en", turn_mode="practice-word")
+            self.assertEqual(decode.call_count, 2)
+            worker.np.testing.assert_array_equal(decode.call_args.args[3], worker.np.pad(audio, 1600))
+            self.assertIs(answer, usable)
+
+    def test_slower_check_can_only_confirm_the_same_independently_repeated_word(self):
+        def reading(text, usable=False):
+            return worker.initial_outcome([{"engine": "whisper", "text": text, "usable": usable}])
+
+        audio = worker.np.zeros(16000, dtype="float32")
+        first, second = reading("Window!"), reading("window")
+        for extra in [reading("Window.", True), reading("widow", True), reading("window")]:
+            with self.subTest(extra=extra), patch.object(worker, "decode_window",
+                                                        side_effect=[first, second, extra]) as decode:
+                result = worker.practice_word(None, audio, audio)
+                self.assertEqual(decode.call_count, 3)
+                self.assertGreater(len(decode.call_args.args[3]), len(audio) + 3200)
+                self.assertEqual(decode.call_args.kwargs, {"initial": []})
+                self.assertIs(result, extra if extra["text"] == "Window." else second)
+
+    def test_practice_never_searches_for_a_word_in_conflicting_long_or_empty_audio(self):
+        def weak(text):
+            return worker.initial_outcome([{"engine": "whisper", "text": text, "usable": False}])
+
+        for prepared, raw, length in [("ship", "sheep", 8000), ("a cat", "a cat", 8000),
+                                      ("", "", 8000), ("repeat", "repeat", 32001)]:
+            with self.subTest(raw=raw), patch.object(worker, "decode_window",
+                                                      side_effect=[weak(prepared), weak(raw)]) as decode:
+                result = worker.practice_word(None, worker.np.zeros(length), object())
+                self.assertEqual(decode.call_count, 2)
+                self.assertFalse(result["evidence"])
+
     def test_short_turn_requires_independent_whole_words_and_keeps_the_actual_whisper_window(self):
         raw = [{"engine": "sense", "text": "book", "usable": True},
                {"engine": "vosk", "text": "book", "usable": True, "confidence": .98}]

@@ -24,7 +24,7 @@ mkdirSync(join(output,folder),{recursive:true});
 let current='启动';
 async function audit(){
   if(!executable)throw Error('未找到 Chrome 或 Edge。将 UI_BROWSER 指向已安装的浏览器可执行文件后重跑。');
-  await withFixture(async(origin,install,seedResult)=>{
+  await withFixture(async(origin,install,seedResult,store)=>{
     const browser=await chromium.launch({executablePath:executable,headless:true,ignoreDefaultArgs:['--hide-scrollbars'],args:['--mute-audio','--disable-features=OverlayScrollbar']});
     try{
       current='巡检自测及组件样板';
@@ -61,7 +61,7 @@ async function audit(){
           console.log('  '+scene.title+' · '+viewports.length+' 个尺寸');
           await page.setViewportSize({width:1440,height:900});
           await page.evaluate(()=>{document.documentElement.style.scrollbarGutter='';});
-        },seedResult);
+        },seedResult,store);
         // A deleted journey step must fail even when every remaining page passes.
         for(const key of requiredCases)for(const [width,height] of key.startsWith('result-')?resultSizes:sizes){
           if(!samples.some(s=>s.key===key&&s.width===width&&s.height===height))

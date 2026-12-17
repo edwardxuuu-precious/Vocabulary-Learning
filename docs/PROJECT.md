@@ -117,7 +117,8 @@ src/ 页面与交互 ── src/api.ts ── server/index.ts 路由/授权
 | 保存退出与复习补救 | `src/learning-save.tsx`等待实际录音保存并拦截失败；`shared/learning-pause.ts`校验冻结位置/草稿，`shared/round-feedback.ts`只读本轮事实；`shared/review-support.ts`冻结复习方向顺序与有限再试，`src/review-support.tsx`为显式求助及无评分再遇；`server/store.ts`的saveLearningPosition/reviewSupportEvent与HTTP合同同步，测试/孩子档案分别保存 |
 | 整本词表复习与游戏 | `shared/pack-practice.ts`、`shared/pack-games.ts`、`src/word-book-practice.tsx`、`src/word-book-games.tsx`；复用轮次接口，书与玩法快照由 `server/store.ts` 校验保存，`GET /api/pack-games` 返回真实可玩目录 |
 | 游戏与素材 | `shared/game-registry.ts`、`shared/game-materials.ts`、`shared/game-material-builder.ts`、`server/game-validation.ts`、`server/pack-game-audio.ts` |
-| 讲解、跟读与录音 | `src/word-introduction.ts`、`src/recall-demonstration.ts`、`src/memory-loop.tsx`、`src/memory-recall.css`、`src/oral-practice.tsx`；`src/voice-turn.ts`只判本地音量/停顿端点，不识别或评分；原音由`server/practice-recordings.ts`私有保存 |
+| 讲解、跟读与录音 | `src/word-introduction.ts`、`src/recall-demonstration.ts`、`src/memory-loop.tsx`、`src/memory-recall.css`、`src/oral-practice.tsx`；`src/voice-turn.ts`只判本地音量/停顿端点，不识别或评分；原音由 `server/practice-recordings.ts` 私有保存 |
+| 练习口答反馈 | `server/practice-feedback.ts` 复用本机 SenseVoice 与 Vosk，仅有一路可靠候选时可用已安装的 tiny.en 无提示复核。复核优先保留标准化波形上的可靠结果，把握不足再核对保留自然音量的原声。仅对两秒内、两次同词但均低置信的单词以九成速度再核对一次，仍须同词且达到原门槛。同一模型始终只计一路。`server/practice-pronunciation.ts` 按本机 CMU 词典核对单音节的相近元音或起首辅音之间的弱读插音。符合条件时并行无提示复核最后一段，最多新增「很接近啦」的提示。另有三路转写完全一致、初听两路可用但把握仍不足的单词，也可给出接近提示。缺词典时跳过音素比较。`src/practice-feedback.tsx` 仅为新录音读取 `GET /api/practice-recordings/:id/feedback`，限当前活动最新一遍。4 秒后返回超时，临时结论不入库。`PracticeNotice` 统一呈现，正式测试仍走 `server/challenges.ts` |
 | 声音与反馈 | `src/buffered-audio.ts` 统一短音频、预热和提示音；`src/browser-speech.ts` 兼容回退与原始对照；`src/buffered-player.tsx` 私有回放；`src/audio-check.tsx` 家长声音检查 |
 | 挑战与核验 | `src/child-challenge.tsx`、`src/assessment-review.tsx`、`server/challenges.ts`、`server/assessments.ts`、`server/assessment-grants.ts` |
 | 数据与 HTTP | `server/store.ts`、`server/index.ts`、`shared/contracts.ts` |

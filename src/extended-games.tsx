@@ -44,7 +44,7 @@ export function ExtendedLearningGame({activity:a,session,busy:appBusy,playing,on
   const keyboard=(put:(letter:string)=>void)=><div className="ext-keyboard" aria-label="字母键盘">{[...'abcdefghijklmnopqrstuvwxyz'].map(letter=><button key={letter} disabled={locked||!heard||k==='cover-spell'&&!s.concealed} onClick={()=>put(letter)} aria-label={`输入字母${letter}`}>{letter}</button>)}</div>;
   const oral=<OralPractice target={{sessionId:session.id,planVersion:session.learningPolicy?.version??1,activityId:a.id}}
     active={!appBusy} busy={appBusy} stopAudio={stopAudio} onBusy={setOralBusy}
-    gameTurn={{revealed:!!s.revealed,listen:<button className="turn-listen" disabled={busy||playing||accepted} onClick={()=>act('reveal')}>
+    gameTurn={{revealed:!!s.revealed,playExample:session.reviewSupport||playing||accepted?undefined:()=>act('reveal'),listen:<button className="turn-listen" disabled={busy||playing||accepted} onClick={()=>act('reveal')}>
       <GameSoundIcon/>{playing?'播放中':s.revealed?'重听答案':'听答案'}</button>}}/>;
   const oralPrepared=k==='pantomime'?!!s.gameStage:k==='information'?(s.gameStage??0)>=2:heard;
   const spellingText=s.gameText??(k==='letter-swap'?a.spellingBoard![0]:k==='word-morph'?m!.source!:'');

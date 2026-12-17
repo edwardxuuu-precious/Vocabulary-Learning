@@ -11,7 +11,7 @@ import {validObservationDetails,type SpeechObservation} from '../../shared/syste
 export interface LocalAssessmentRuntime {python:string;model:string;compactModel?:string;englishModel?:string}
 export interface LocalSpeechCandidate {engine:AssessmentSpeechEngine;text:string}
 export interface BoundaryReadings {original:SpeechObservation[];prepared:SpeechObservation[]}
-export interface TurnCheck {mode:'scout'|'scored'|'boundary'|'short-turn'|'complete-turn';readings?:BoundaryReadings;preparedWhisper?:SpeechObservation}
+export interface TurnCheck {mode:'scout'|'scored'|'boundary'|'short-turn'|'complete-turn'|'practice-word'|'practice-slow';readings?:BoundaryReadings;preparedWhisper?:SpeechObservation}
 export interface LocalRecognition {text:string;certainty:'clear'|'uncertain';evidence?:LocalSpeechCandidate[];observations?:SpeechObservation[];windowConflict?:boolean;boundaryReadings?:BoundaryReadings;quietLeadIn?:boolean;unanimousTurn?:boolean}
 
 export function localAssessmentRuntime(options:{evaluateFastEnglish?:boolean}={}):LocalAssessmentRuntime|undefined{

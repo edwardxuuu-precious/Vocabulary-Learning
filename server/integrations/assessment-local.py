@@ -211,6 +211,41 @@ def stable_boundary_word(raw, prepared):
     return word if word and word == word_on(prepared, .70) else ""
 
 
+def slower_practice_audio(samples):
+    return np.interp(np.arange(0, len(samples), .9), np.arange(len(samples)), samples).astype("float32")
+
+
+def practice_word(model, audio, prepared):
+    # The fast pair has already listened. No expected text or constrained
+    # vocabulary goes into this independent check, and it returns one vote.
+    def listen(samples):
+        return decode_window(model, None, None, samples, "en", initial=[])
+
+    # Preserve a reliable result from the original speech detector. Browser
+    # capture can shift the start of an otherwise identical short word.
+    normalized = listen(prepared)
+    if normalized["evidence"]:
+        return normalized
+    # Recover soft vowels or consonants that normalization may have cut.
+    padded = np.pad(audio, (1600, 1600))
+    natural = listen(padded)
+    if natural["evidence"] or len(audio) > 2 * 16000:
+        return natural
+
+    # Only revisit an identical, low-confidence single word. A slower reading
+    # may clarify a quick syllable, but may never supply a different word.
+    def candidate(result):
+        rows = result.get("observations", [])
+        return single_word(rows[0]["text"]) if len(rows) == 1 else ""
+
+    word = candidate(natural)
+    if word and candidate(normalized) == word:
+        check = listen(slower_practice_audio(padded))
+        if check["evidence"] and candidate(check) == word:
+            return check
+    return natural
+
+
 def recognize_evidence(model, sense, vosk, audio, language, original_readings=None, turn_mode=None,
                        boundary_readings=None, prepared_whisper=None):
     window = speech_window(audio)
@@ -221,6 +256,8 @@ def recognize_evidence(model, sense, vosk, audio, language, original_readings=No
             empty["quietLeadIn"] = all(re.fullmatch(r"m+|hm+|um+|uh+|erm|y[ae]+h", single_word(row["text"])) for row in raw)
             empty["observations"] = [dict(row, usable=False) for row in raw]
         return empty
+    if turn_mode == "practice-word" and language == "en":
+        return practice_word(model, audio, window)
     if turn_mode == "scout" and language == "en":
         raw = original_readings if original_readings is not None else initial_readings(sense, vosk, audio, language)
         cut = initial_readings(sense, vosk, window, language)
@@ -303,6 +340,8 @@ def recognize(model, sense, vosk, message, first_pass=False):
                 return pair
         return {"text": "", "certainty": "uncertain", "evidence": [], "observations": []}
     if first_pass and not (message.get("turnCheck") or {}).get("mode") == "scout":
+        if language == "en" and (message.get("turnCheck") or {}).get("mode") == "practice-slow":
+            audio = slower_practice_audio(audio)
         rows = initial_readings(sense, vosk, audio, language)
         return {"text": "", "certainty": "uncertain", "observations": rows, "evidence": []}
     if message.get("evidenceMode"):

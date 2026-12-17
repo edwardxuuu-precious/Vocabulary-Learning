@@ -112,6 +112,29 @@
 }
 .app .game-voice .turn-listen:hover:enabled {text-decoration:underline;text-underline-offset:4px}
 .app .game-voice .oral-record:active:enabled {transform:translateY(2px)}
+.app .practice-notice {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--ui-space-2);
+  padding:var(--ui-space-2) var(--ui-space-4);
+  border-radius:var(--ui-control-radius);
+  max-width:100%;
+  background:var(--ui-accent-soft);
+  color:var(--ui-accent-edge);
+  font:700 var(--ui-body)/1.45 var(--ui-display);
+  text-align:center;
+  text-wrap:balance;
+}
+.app .practice-notice > svg { flex:none; width:22px; height:22px }
+.app .practice-notice[data-feedback=matched] { color:var(--ui-success); background:var(--ui-mint) }
+.app .practice-notice[data-feedback=close] { color:var(--ui-night); background:transparent }
+.app .practice-notice[data-feedback=close] > svg { color:var(--ui-amber) }
+.app .practice-notice:is([data-feedback=different],[data-feedback=unclear]) {
+  color:var(--ui-warning);
+  background:var(--ui-honey);
+}
+
 .app .voice-meter {
   display:inline-flex;align-items:center;justify-content:center;height:32px;gap:4px;color:var(--ui-cobalt)
 }

@@ -167,6 +167,10 @@ dialog.review-help-dialog[open] .goal-demo {
 }
 .ui-picture-frame img {display:block;max-width:100%;height:auto;object-fit:contain;border-radius:inherit}
 .ui-picture-frame:not(.portal-art)>img[src$=".svg"] {width:clamp(120px,32vh,285px)}
+/* An SVG with only a viewBox needs a definite size inside the flex/grid cue. */
+.app.screen-play .unified-task:not(.unified-task-learn) .task-picture .ui-picture-frame>img[src$=".svg"] {
+  width:clamp(120px,min(28svh,60vw),285px)
+}
 .app.screen-play .unified-task-learn .task-card .task-cue {background:var(--ui-card-light)}
 .app.screen-play .unified-task-learn .task-picture img {box-shadow:none;object-fit:contain}
 .app.screen-play .unified-task-learn .task-picture .ui-picture-frame img {aspect-ratio:auto;height:auto}

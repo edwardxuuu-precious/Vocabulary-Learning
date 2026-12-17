@@ -3,15 +3,16 @@ import {entryScopeCurrent} from '../shared/learning-entry.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { LearningActivity, PracticeRecording, PracticeRecordingTarget } from '../shared/contracts.ts';
+import type { LearningActivity, LearningSession, PracticeRecording, PracticeRecordingTarget, PracticeFeedbackReply } from '../shared/contracts.ts';
 import { currentActivity } from '../shared/game-plan.ts';
 import { newWordSteps } from '../shared/learning.ts';
 import { oralActivity } from '../shared/oral-practice.ts';
 import { validateChallengeWav } from './challenges.ts';
+import { createPracticeFeedback } from './practice-feedback.ts';
 import { AppError, requireLearningPlanVersion, type Store } from './store.ts';
 
 /** Practice audio stays private on this machine; saving never grades or advances learning. */
-export function createPracticeRecordings(store: Store) {
+export function createPracticeRecordings(store: Store, coach=createPracticeFeedback()) {
   const root=path.join(store.dataDir,'practice-recordings');mkdirSync(root,{recursive:true});
   const file=(id:string)=>{if(!/^[a-f0-9-]{36}$/.test(id))throw new AppError('录音编号无效。');const target=path.join(root,id+'.wav');if(existsSync(target)&&!realpathSync(target).startsWith(realpathSync(root)+path.sep))throw new AppError('录音路径无效。');return target;};
   function current(target:PracticeRecordingTarget) {
@@ -33,7 +34,29 @@ export function createPracticeRecordings(store: Store) {
   const rows=(target?:PracticeRecordingTarget)=>(store.read().practiceRecordings??[]).filter(r=>!target||r.sessionId===target.sessionId&&r.activityId===target.activityId).map(ready);
   return {
     current,
-    list(target?:PracticeRecordingTarget){if(target)current(target);return rows(target);},
+    prepareUpcoming(session?:LearningSession|null){
+      if(!session?.activities||session.completedAt||session.suspendedAt)return;
+      const next=currentActivity(session);
+      if(!next)return;
+      const index=session.activities.indexOf(next);
+      if(session.activities.slice(index,index+4).some(oralActivity))coach.warm();
+    },
+    list(target?:PracticeRecordingTarget,prepare=false){
+      if(target){current(target);if(prepare)coach.warm();}
+      return rows(target);
+    },
+    async feedback(target:PracticeRecordingTarget,id:string):Promise<PracticeFeedbackReply>{
+      const check=()=>{
+        current(target);
+        const take=rows(target).at(-1);
+        if(!take||take.status!=='ready'||take.id!==id)throw new AppError('请查看这次录音。','RECORDING_STALE',409);
+      };
+      check();
+      const feedback=await coach.result(id)??'unavailable';
+      check();
+      return {takeId:id,feedback};
+    },
+    close:coach.close,
     upload(target:PracticeRecordingTarget,id:string,audio:Buffer){
       const {a,session}=current(target),seconds=validateChallengeWav(audio),sha256=createHash('sha256').update(audio).digest('hex');file(id);
       const existing=(store.read().practiceRecordings??[]).find(r=>r.id===id);
@@ -46,6 +69,7 @@ export function createPracticeRecordings(store: Store) {
       const recording:PracticeRecording={sessionId:target.sessionId,activityId:target.activityId,id,word:{id:a.word.id,term:a.word.term,meaning:a.word.meaning,imageUrl:a.word.imageUrl,learningVersion:a.word.learningVersion??0},kind:a.kind,step:a.step,mode,round:saved.length+1,createdAt:store.clock().toISOString(),seconds,bytes:audio.length,sha256,status:'ready'};
       writeFileSync(file(id),audio,{flag:'wx'});
       try{store.mutate(data=>{data.practiceRecordings??=[];data.practiceRecordings.push(recording);});}catch(error){unlinkSync(file(id));throw error;}
+      coach.start(id,a.word.term,audio);
       return rows(target);
     },
     audio(id:string,target?:PracticeRecordingTarget){

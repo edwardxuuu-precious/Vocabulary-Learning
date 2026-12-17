@@ -13,6 +13,8 @@ import { PlaybackIcon } from './playback-icon';
 import { playFeedbackCue } from './buffered-audio';
 import { MicrophoneAccessError, microphonePermission } from './microphone-access';
 import {TaskActionBar,TaskIcon} from './learning-task-frame';
+import {PracticeNotice} from './ui-layout';
+import {usePracticeFeedback} from './practice-feedback';
 import './oral-practice.css';
 
 export function RecordingIcon({stop=false}:{stop?:boolean}) {
@@ -31,6 +33,7 @@ interface GameTurn {
   answer?:ReactNode;
   listen:ReactNode;
   revealed:boolean;
+  playExample?:()=>void;
 }
 export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,stopAudio,onReady,onBusy,onSkip,complete,compact=false,readOnly=false,autoStart=false,completeLabel='完成跟读 →',variant='default',unified=false,secondaryControls}:{
   gameTurn?:GameTurn;target:PracticeRecordingTarget;active:boolean;busy:boolean;rounds?:1|3;demonstrate?:()=>Promise<boolean>;stopAudio:()=>void;
@@ -51,6 +54,11 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
   const owner=useRef<AbortController|undefined>(undefined),capture=useRef<PreparedRecording|undefined>(undefined),mounted=useRef(true),lock=useRef(false),autoStarted=useRef(false);
   const callbacks=useRef({stopAudio,onReady,onBusy,demonstrate});callbacks.current={stopAudio,onReady,onBusy,demonstrate};
   const query=new URLSearchParams(Object.fromEntries(Object.entries(target).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)]))).toString(),saved=takes.filter(t=>t.status==='ready'),ready=saved.length>=rounds;
+  const feedback=usePracticeFeedback(query,forcedRest);
+  const latest=saved.at(-1);
+  const verdict=feedback.phase(latest?.id);
+  const notice=verdict&&!pending&&!message&&phase==='idle'?
+    <PracticeNotice phase={verdict} retry={!readOnly&&saved.length<3} hiddenAnswer={gameTurn&&!gameTurn.revealed}/>:undefined;
   const cancel=()=>{
     // A newly revealed microphone can mount disabled while the prompt is
     // playing. It may stop its own recording/demo, never that parent prompt.
@@ -58,7 +66,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     capture.current?.cancel();capture.current=undefined;lock.current=false;
     if(mounted.current)setPhase(previous=>previous==='loading'?'loading':'idle');
   };
-  useEffect(()=>{mounted.current=true;const controller=new AbortController();void api<PracticeRecording[]>(`/api/practice-recordings?${query}`,{signal:controller.signal}).then(rows=>{if(mounted.current)setTakes(rows);}).catch(error=>{if(!controller.signal.aborted)setMessage(errorMessage(error));}).finally(()=>{if(!controller.signal.aborted&&mounted.current){setLoaded(true);setPhase('idle');}});return()=>{mounted.current=false;controller.abort();cancel();callbacks.current.onBusy?.(false);};},[target.sessionId,target.activityId]);
+  useEffect(()=>{mounted.current=true;const controller=new AbortController();void api<PracticeRecording[]>(`/api/practice-recordings?${query}&prepare=1`,{signal:controller.signal}).then(rows=>{if(mounted.current)setTakes(rows);}).catch(error=>{if(!controller.signal.aborted)setMessage(errorMessage(error));}).finally(()=>{if(!controller.signal.aborted&&mounted.current){setLoaded(true);setPhase('idle');}});return()=>{mounted.current=false;controller.abort();cancel();callbacks.current.onBusy?.(false);};},[target.sessionId,target.activityId]);
   useEffect(()=>{callbacks.current.onReady?.(ready&&!savedWord);},[ready,savedWord]);
   useEffect(()=>{callbacks.current.onBusy?.(phase!=='idle'||!!savedWord);},[phase,savedWord]);
   useEffect(()=>{if(!active||forcedRest){if(forcedRest){autoStarted.current=true;callbacks.current.stopAudio();if(['recording','saving'].includes(phaseRef.current)){capture.current?.stop();return;}}cancel();if(variant==='task'&&!forcedRest)autoStarted.current=false;}},[active,forcedRest]);
@@ -68,8 +76,8 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     const rows=await api<PracticeRecording[]>(`/api/practice-recordings?${query}&takeId=${take.id}`,{method:'POST',headers:{'Content-Type':'audio/wav'},body:take.blob,signal:controller.signal});
     if(controller.signal.aborted||!mounted.current)return;
     setTakes(rows);setPending(undefined);setMessage('');
-    // A game has its own explicit listen/reveal transition. Do not show
-    // the solution or play it a second time before that transition.
+    feedback.check(take.id);
+    // Games play their own approved example via the existing reveal action.
     if (standardWord && !gameTurn) setSavedWord(standardWord);
     else void playFeedbackCue('saved',`recording:${take.id}`);
   };
@@ -79,6 +87,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     try{
       if(retry&&pending){operation='recording-save';await save(pending,controller);return;}
       if(saved.length>=3)return;
+      feedback.reset();
       callbacks.current.stopAudio();setLevel(0);setPhase('preparing');recording=await prepareChallengeRecording(controller.signal,variant==='task'||unified||gameTurn?{finishOnSilence:variant==='task'||unified,onLevel:value=>{if(!controller.signal.aborted&&mounted.current)setLevel(Math.round(value*20)/20);},onFinishing:()=>{if(!controller.signal.aborted&&mounted.current)setPhase('saving');}}:undefined);capture.current=recording;
       if(controller.signal.aborted){recording.cancel();return;}
       if(callbacks.current.demonstrate){setPhase('demo');if(!await callbacks.current.demonstrate())throw new Error('示范声音没播完，可以再试或跳过。');}
@@ -116,7 +125,16 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     return()=>{current=false;};
   },[variant,sessionConsent,loaded,active,busy,phase,readOnly,ready]);
   const recording=phase==='recording',idle=phase==='idle',label=recording?'说完啦':phase==='preparing'?'打开麦克风…':phase==='demo'?'先听一听…':phase==='saving'?'正在保存…':phase==='loading'?'正在找录音…':phase==='playing'?'正在回放…':pending?'重新保存录音':saved.length?'再录一遍':'开始录音';
-  if (savedWord && standardWord) return <AnswerPronunciation embedded word={savedWord} paused={!active || busy || forcedRest} onDone={() => setSavedWord(undefined)}/>;
+  // Offer one example for a close reading or a clearly different word.
+  // Never interrupt a replay, trigger a help dialog or solve a pending choice.
+  const prompted=useRef<string|undefined>(undefined);
+  useEffect(()=>{
+    if(!latest||(verdict!=='different'&&verdict!=='close')||!gameTurn?.playExample||prompted.current===latest.id)return;
+    prompted.current=latest.id;
+    if(idle&&standardWord&&active&&!busy&&!readOnly&&!forcedRest&&!document.hidden&&!pending&&!message&&!gameTurn.revealed)
+      gameTurn.playExample();
+  },[verdict,latest?.id,gameTurn,active,idle,standardWord,busy,readOnly,forcedRest,pending,message]);
+  if (savedWord && standardWord) return <AnswerPronunciation embedded feedback={notice} word={savedWord} paused={!active || busy || forcedRest} onDone={() => setSavedWord(undefined)}/>;
   if(gameTurn){
     const {prompt,answer,listen,revealed}=gameTurn;
     const canRecord=!readOnly&&saved.length<3;
@@ -127,7 +145,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     return <div className="oral-practice game-voice" aria-label="口头练习录音" data-turn={recording?'recording':retry?'retry':revealed?'answer':ready?'listen':'speak'}>
       {revealed?answer:prompt&&!ready&&<div className="turn-question">{prompt}</div>}
       {recording&&<div className="turn-live"><VoiceMeter level={level}/><span>正在听你说</span></div>}
-      {idle&&ready&&!revealed&&!pending&&<span className="turn-saved" role="status"><TaskIcon kind="check"/>已录好</span>}
+      {notice??(idle&&ready&&!revealed&&!pending&&<span className="turn-saved" role="status"><TaskIcon kind="mic"/>已录好</span>)}
       {!leading&&listen}
       <div className="oral-practice-actions">
         {canRecord&&<button className={`oral-record ${recording?'is-recording':''} ${leading?'is-main':'is-quiet'}`}
@@ -155,8 +173,8 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
         <span className="task-speech-title">{actionLabel}</span>
       </button>
       {recording&&<VoiceMeter level={level}/>}
-      {status&&<p role="status" className={`voice-notice${message?' is-error':''}`}>{status}</p>}
-      <TaskActionBar tone={message?'error':ready?'success':'normal'}
+      {notice??(status&&<p role="status" className={`voice-notice${message?' is-error':''}`}>{status}</p>)}
+      <TaskActionBar tone={message?'error':verdict==='matched'?'success':'normal'}
         skip={idle&&!ready&&!readOnly&&onSkip?{action:()=>{cancel();onSkip();},disabled:!idle||busy||!active}:undefined}
         secondary={<>{ready&&<button disabled={!idle||busy||!active} onClick={()=>void replay(saved.at(-1)!)}><PlaybackIcon size={18}/>听听自己</button>}{ready&&!readOnly&&saved.length<3&&<button disabled={!idle||busy||!active} onClick={begin}><TaskIcon kind="retry"/>再说一遍</button>}{pending&&idle&&<button disabled={busy||!active} onClick={()=>{setPending(undefined);void start();}}>重新录音</button>}{idle&&secondaryControls}</>}/>
     </div>;
@@ -169,7 +187,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     const status=message|| (recording?'直接读出来，说完会自动收好':ready?'声音收到了':takes.some(take=>take.status==='missing')?'上次的声音暂时找不到了':readOnly?'这步已记录':phase==='preparing'?'麦克风准备中…':phase==='saving'?'正在收好你的声音…':phase==='playing'?'听听你刚才怎么读的':phase==='loading'?'':sessionConsent?'准备好了就接着读':'这次打开后，后面的词直接读');
     return <div className={`speaking-task${recording?' is-recording':''}${canContinue?' is-ready':''}`} aria-label="读词录音">
       {recording&&<div className="reading-listener"><RecordingIcon/><strong>我在听</strong><span className="reading-level" role="meter" aria-label="麦克风实时音量" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level*100)}><i style={{width:`${level*100}%`}}/></span></div>}
-      <p className={`speaking-status${message?' is-error':ready?' is-saved':''}`} role="status">{status}</p>
+      {notice??<p className={`speaking-status${message?' is-error':ready?' is-saved':''}`} role="status">{status}</p>}
       <button className={`reading-turn-action${recording?' is-finish':''}`} disabled={busy||!active||(!idle&&!recording)} onClick={action} aria-label={actionLabel}>{!canContinue&&!recording&&idle&&<RecordingIcon/>}<span>{actionLabel}</span>{idle&&canContinue&&<span aria-hidden="true">→</span>}</button>
       <div className="speaking-secondary">
         {ready&&<button disabled={!idle||busy||!active} onClick={()=>void replay(saved.at(-1)!)}><PlaybackIcon size={18}/>听听自己</button>}
@@ -188,7 +206,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
         <span>{idle&&canContinue?'继续':label}</span>
       </button>
       <div className="memory-voice-footer">
-        <p className={`memory-record-status ${message?'is-error':ready?'is-saved':''}`} role="status">{message|| (recording?'正在录音…':ready?'✓ 已保存':takes.some(t=>t.status==='missing')?'上次录音找不到了':'')}</p>
+        {notice??<p className={`memory-record-status ${message?'is-error':ready?'is-saved':''}`} role="status">{message|| (recording?'正在录音…':ready?'✓ 已保存':takes.some(t=>t.status==='missing')?'上次录音找不到了':'')}</p>}
         <div className="memory-secondary">
           {pending&&idle?<>
             <button disabled={busy||!active} onClick={()=>{setPending(undefined);void start();}}>重新录音</button>
@@ -202,7 +220,7 @@ export function OralPractice({target,active,gameTurn,busy,rounds=1,demonstrate,s
     </div>;
   }
   return <div className={`oral-practice ${compact?'is-compact':''}`} aria-label="口头练习录音">
-    <div className="oral-practice-heading"><span>{recording?'正在听你说…':rounds===3?`一起读 3 遍 · 已录 ${saved.length} 遍`:saved.length?'录音已保存，点播放听自己':compact?'再说一遍':'先自己说一说'}</span>{!compact&&<small>每段最多20秒</small>}</div>
+    {notice??<div className="oral-practice-heading"><span>{recording?'正在听你说…':rounds===3?`一起读 3 遍 · 已录 ${saved.length} 遍`:saved.length?'录音已保存，点播放听自己':compact?'再说一遍':'先自己说一说'}</span>{!compact&&<small>每段最多20秒</small>}</div>}
     <div className="oral-practice-actions">
       {!readOnly&&(saved.length<3||!idle)&&<button className={`oral-record ${recording?'is-recording':''}`} disabled={busy||!active||!idle&&!recording} onClick={()=>{if(recording){setPhase('saving');capture.current?.stop();}else void start(!!pending);}}><RecordingIcon stop={recording}/><span>{label}</span></button>}
       {pending&&idle&&<button className="oral-replay" disabled={busy||!active} onClick={()=>{setPending(undefined);setMessage('');}}>重录</button>}

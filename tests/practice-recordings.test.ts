@@ -6,6 +6,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store, validateBackup } from '../server/store.ts';
+import {createPracticeFeedback,practiceVerdict,practiceVerificationAudio} from '../server/practice-feedback.ts';
+import {audioRange,speechParts} from '../server/assessment-answer-turn.ts';
+import {closePracticeReading,practiceDictionary,practiceVariation} from '../server/practice-pronunciation.ts';
+import type {SpeechObservation} from '../shared/system-assessment.ts';
 import { createPracticeRecordings } from '../server/practice-recordings.ts';
 import { createApp } from '../server/index.ts';
 import { currentActivity } from '../shared/game-plan.ts';
@@ -46,6 +50,207 @@ test('HTTP child recording/replay is confined to current activity; history requi
     app.store.activityEvent({...target,action:'skip'});app.store.activityEvent({...target,action:'next'});assert.equal((await fetch(`${base}/api/practice-recordings/${id}/audio?${query}`)).status,409);assert.equal((await fetch(`${base}/api/practice-recordings/${id}/audio`,{headers})).status,200);
     assert.equal(app.store.read().charges.length,0);assert.equal(readFileSync(join(dir,'practice-recordings',id+'.wav')).length,wav().length);
   }finally{await app.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+function readings(word:string):SpeechObservation[]{
+  return [{engine:'sense',text:word,usable:true},{engine:'vosk',text:word,usable:true,confidence:.93}];
+}
+
+test('a hesitation cannot vote, override a real rival, or block two independent words',()=>{
+  const [first,second]=readings('our');
+  const filler={...second,text:'ah',confidence:1};
+  const extra:SpeechObservation={engine:'whisper',text:'Hour!',usable:true};
+  assert.equal(practiceVerdict('our',[first,filler]),'unclear');
+  assert.equal(practiceVerdict('our',[first,filler,{...extra,usable:false}]),'unclear');
+  assert.equal(practiceVerdict('our',[first,filler,first]),'unclear');
+  assert.equal(practiceVerdict('our',[first,filler,extra]),'matched');
+  for(const text of ['all','power','ah war']){
+    assert.equal(practiceVerdict('our',[first,{...filler,text},extra]),'unclear');
+    assert.equal(practiceVerdict('our',[first,{...filler,otherText:text,otherUsable:true},extra]),'unclear');
+  }
+});
+
+test('practice verification isolates a short start burst but preserves restarts and pauses',()=>{
+  const signal=wav().subarray(44);
+  const recording=Buffer.concat([wav(0,true).subarray(0,44),Buffer.alloc(2000*32)]);
+  recording.writeUInt32LE(recording.length-8,4);
+  recording.writeUInt32LE(recording.length-44,40);
+  signal.copy(recording,44,0,60*32);
+  signal.copy(recording,44+1200*32,0,360*32);
+  const original=Buffer.from(recording);
+  const [edge,word]=speechParts(recording);
+  const sample=audioRange(recording,{startMs:0,endMs:1760});
+  assert.deepEqual(practiceVerificationAudio(recording,[edge,word],sample),
+    audioRange(recording,{startMs:1000,endMs:1760}));
+  assert.deepEqual(recording,original);
+  for(const parts of [[],[word],[edge,word,word],[{...edge,startMs:20},word],
+    [{...edge,endMs:140,voicedMs:140},word],[edge,{...word,startMs:420}],
+    [edge,{...word,voicedMs:120}]]){
+    assert.equal(practiceVerificationAudio(recording,parts,sample),sample);
+  }
+});
+
+test('practice guidance distinguishes a match, a different word, and insufficient evidence',()=>{
+  assert.equal(practiceVerdict('our',readings('Our.')),'matched');
+  assert.equal(practiceVerdict('our',readings('all')),'different');
+  assert.equal(practiceVerdict('be',readings('bee')),'matched');
+  assert.equal(practiceVerdict('our',[readings('hour')[0],readings('our')[1]]),'matched');
+  assert.equal(practiceVerdict('hour',[readings('hour')[0],readings('our')[1]]),'matched');
+  assert.equal(practiceVerdict('our',[...readings('our'),{engine:'whisper',text:'all',usable:true}]),'unclear');
+  const [first,second]=readings('all');
+  assert.equal(practiceVerdict('our',[{...first,otherUsable:true,otherText:'our'},second]),'unclear');
+  assert.equal(practiceVerdict('our',[first,first]),'unclear');
+  assert.equal(practiceVerdict('our',[first,{...second,confidence:.78}]),'unclear');
+  for(const text of ['um','I can run','ah'])assert.equal(practiceVerdict('our',readings(text)),'unclear');
+  assert.equal(practiceVerdict('our',[]),'unclear');
+});
+
+test('a unanimous short word below the confirmation threshold only offers a listening cue',()=>{
+  const [sense,other]=readings('book');
+  const vosk={...other,confidence:.79};
+  const weak:SpeechObservation={engine:'whisper',text:'Book!',usable:false};
+  assert.equal(practiceVerdict('book',[sense,vosk,weak]),'close');
+  assert.equal(practiceVerdict('book',[sense,other,weak]),'matched');
+  assert.equal(practiceVerdict('look',[sense,vosk,weak]),'unclear');
+  assert.equal(practiceVerdict('book',[sense,vosk,vosk]),'unclear');
+  assert.equal(practiceVerdict('book',[sense,vosk,{...weak,text:'look'}]),'unclear');
+  assert.equal(practiceVerdict('book',[sense,vosk,{...weak,otherUsable:true,otherText:'look'}]),'unclear');
+  assert.equal(practiceVerdict('book',[sense,{...vosk,usable:false},weak]),'unclear');
+  assert.equal(practiceVerdict('book',[sense,{...vosk,confidence:.4},weak]),'unclear');
+});
+
+test('a close pronunciation needs a complete consonant and stress pattern',()=>{
+  const variation=(a:string,b:string)=>practiceVariation(a.split(' '),b.split(' '));
+  assert.equal(variation('P L IY1 Z','P AH0 L IY1 S'),'cluster');
+  assert.equal(variation('G R IY1 N','G AH0 R IY1 N'),'cluster');
+  assert.equal(variation('P AE1 N','P EH1 N'),'vowel');
+  for(const [a,b] of [
+    ['P L IY1 Z','P IY1 Z'],['P L IY1 Z','P AH1 L IY0 S'],['P L IY1 Z','R AH0 L IY1 S'],
+    ['R AE1 N','R EH1 D'],['R AE1 N','R EY1 N'],['R AE1 N','B R EH1 D'],
+    ['AW1 ER0','AO1 L'],['AE1 N','EH1 N'],['B AE1 T ER0','B EH1 T ER0'],
+    ['SH IY1 P','SH IH1 P'],['R AE1 N','R AE1 N'],
+  ])assert.equal(variation(a,b),undefined);
+});
+
+test('a separated restart and a repeated near pronunciation can prompt an example without a pass',async()=>{
+  const lookup=async (term:string)=>new Map([
+    ['please',['P','L','IY1','Z']],['police',['P','AH0','L','IY1','S']],
+    ['pan',['P','AE1','N']],['pen',['P','EH1','N']],
+  ]).get(term);
+  const first={startMs:0,endMs:180,voicedMs:140},last={startMs:970,endMs:1460,voicedMs:440};
+  const full=[readings('please')[0],readings('the police')[1]];
+  const tail=[readings('please')[0],readings('police')[1]];
+  const weak={...readings('then')[1],usable:false,confidence:.46};
+  const recheck=async()=>tail;
+  assert.equal(practiceVerdict('please',full),'unclear');
+  assert.equal(await closePracticeReading('please',full,[first,last],lookup,recheck),true);
+  assert.equal(await closePracticeReading('please',full,[first,last],lookup,async()=>readings('police')),false);
+  assert.equal(await closePracticeReading('please',full,[first,last],lookup,async()=>[]),false);
+  assert.equal(await closePracticeReading('pan',[readings('pen')[0],weak],[last],lookup,async()=>[readings('pan')[0],weak]),true);
+  for(const other of [readings('ten')[1],readings('pen')[1]]){
+    assert.equal(await closePracticeReading('pan',[readings('pen')[0],weak],[last],lookup,async()=>[readings('pan')[0],other]),false);
+  }
+  const never=async()=>assert.fail('no alternative recognition expected');
+  for(const parts of [[last],[{...first,endMs:500},last],[first,{...last,startMs:480}],[first,{...last,voicedMs:80}]]){
+    assert.equal(await closePracticeReading('please',full,parts,lookup,never),false);
+  }
+  for(const rows of [readings('police'),[full[0],readings('not police')[1]],
+    [full[0],readings('please police')[1]],[{...full[0],otherUsable:true,otherText:'peace'},full[1]],
+    [...full,{engine:'whisper' as const,text:'leave',usable:true}]]){
+    assert.equal(await closePracticeReading('please',rows,[first,last],lookup,never),false);
+  }
+  const missing=practiceDictionary(join(tmpdir(),randomUUID(),'missing-model'));
+  assert.equal(await closePracticeReading('please',full,[first,last],missing,never),false);
+});
+
+test('private practice feedback never blocks upload, duplicates inference or changes a score',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'practice-feedback-'));
+  let calls=0,finish!:(rows:SpeechObservation[])=>void;
+  const app=createApp({dataDir:dir,chatEnabled:false,practiceListener:async()=>{
+    calls++;
+    return new Promise<SpeechObservation[]>(resolve=>{finish=resolve;});
+  }});
+  try{
+    const target=prepare(app.store),before=structuredClone(app.store.read());
+    const term=currentActivity(before.sessions.at(-1)!)!.word.term;
+    await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+    const url='http://127.0.0.1:'+(app.server.address() as {port:number}).port+'/api/practice-recordings';
+    const query=new URLSearchParams(target).toString(),id=randomUUID();
+    const upload=()=>fetch(url+'?'+query+'&takeId='+id,{method:'POST',headers:{'Content-Type':'audio/wav'},body:wav()});
+    const response=await upload();
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).length,1);
+    assert.equal((await upload()).status,200);
+    assert.equal(calls,1);
+    const result=url+'/'+id+'/feedback';
+    assert.equal((await fetch(result)).status,403);
+    assert.equal((await fetch(result+'?'+new URLSearchParams({...target,activityId:'another'}))).status,409);
+    finish(readings(term));
+    for(let i=0;i<2;i++){
+      const view=await fetch(result+'?'+query);
+      assert.equal(view.headers.get('cache-control'),'no-store');
+      assert.deepEqual(await view.json(),{takeId:id,feedback:'matched'});
+    }
+    assert.equal(calls,1);
+    const after=app.store.read();
+    for(const key of ['sessions','attempts','progress','assessmentAttempts','assessments','charges','stickers'] as const)
+      assert.deepEqual(after[key],before[key],key);
+    assert.doesNotMatch(JSON.stringify(after.practiceRecordings),/feedback|transcript|observations|matched/);
+    app.store.activityEvent({...target,action:'skip'});app.store.activityEvent({...target,action:'next'});
+    assert.equal((await fetch(result+'?'+query)).status,409);
+  }finally{await app.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a late answer cannot replace a new take or leak into a resumed activity',async()=>{
+  const f=fixture();
+  let release!:()=>void,calls=0;
+  const slow=new Promise<void>(done=>{release=done;});
+  const term=currentActivity(f.store.read().sessions.at(-1)!)!.word.term;
+  const mic=createPracticeRecordings(f.store,createPracticeFeedback(undefined,async()=>{
+    if(++calls===1){await slow;return readings('another');}
+    return readings(term);
+  }));
+  try{
+    const a=randomUUID(),b=randomUUID();
+    mic.upload(f.target,a,wav(1));
+    await Promise.resolve();
+    const old=mic.feedback(f.target,a);
+    mic.upload(f.target,b,wav(2));
+    release();
+    await assert.rejects(old,/这次录音/);
+    assert.deepEqual(await mic.feedback(f.target,b),{takeId:b,feedback:'matched'});
+    mic.upload(f.target,a,wav(1));
+    assert.equal(calls,2);
+    assert.equal((await mic.feedback(f.target,b)).feedback,'matched');
+    f.restart();
+    assert.equal((await f.manager.feedback(f.target,b)).feedback,'unavailable');
+    assert.equal(calls,2);
+  }finally{mic.close();f.close();}
+});
+
+test('cold recognition can finish warming after the display timeout and remain usable',async()=>{
+  let release!:()=>void;
+  const warm=new Promise<void>(done=>{release=done;});
+  const coach=createPracticeFeedback(undefined,async()=>{await warm;return readings('out');},50);
+  try{
+    coach.start('one','out',wav());
+    assert.equal(await coach.result('one'),'timeout');
+    release();
+    coach.start('two','out',wav());
+    assert.equal(await coach.result('two'),'matched');
+    assert.equal(coach.result('one'),undefined);
+  }finally{release();coach.close();}
+});
+
+test('offline or failing practice recognition preserves the saved audio without guessing',async()=>{
+  const f=fixture();
+  const mic=createPracticeRecordings(f.store,createPracticeFeedback(undefined,async()=>{throw Error('offline');}));
+  try{
+    const id=randomUUID();
+    mic.upload(f.target,id,wav());
+    assert.equal((await mic.feedback(f.target,id)).feedback,'unavailable');
+    assert.deepEqual(mic.audio(id,f.target),wav());
+  }finally{mic.close();f.close();}
 });
 
 test('all speaking game families and ordinary follow-along accept a persistent take with correct snapshot and mode',()=>{

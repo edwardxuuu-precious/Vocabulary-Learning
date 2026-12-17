@@ -1,3 +1,5 @@
+import {visitPracticeFeedback} from './practice-feedback.ts';
+import type {Store} from '../../server/store.ts';
 import {visitLessons} from './lessons.ts';
 import {visitBoards} from './boards.ts';
 import {visitExpanded} from './expanded.ts';
@@ -10,7 +12,7 @@ import type { Scene } from './observe.ts';
 
 // A scene has a positive ready signal, a source and a question for visual review.
 // Exercise actual routes, keyboard navigation and dialogs, not screenshots of mocks.
-export async function visit(page:Page,origin:string,inspect:(scene:Scene)=>Promise<void>,seedResult:(state:ResultCase)=>void){
+export async function visit(page:Page,origin:string,inspect:(scene:Scene)=>Promise<void>,seedResult:(state:ResultCase)=>void,store:Store){
   const click=async(name:string)=>page.getByRole('button',{name,exact:true}).click();
   const go=async(hash:string)=>{
     await page.goto('about:blank');
@@ -178,4 +180,5 @@ export async function visit(page:Page,origin:string,inspect:(scene:Scene)=>Promi
   await visitLessons(page,origin,inspect);
   await visitBoards(page,origin,inspect);
   await page.unroute(exampleTakes);
+  await visitPracticeFeedback(page,origin,store,inspect);
 }

@@ -18,6 +18,7 @@
 | 词表、图册 | `BookCard`、`BookCover`、`BookPortrait`、`LessonBreakdown` | 封面及图册使用同一角色。大黄蜂用暖黄，擎天柱用天蓝。三类进度由同一组记录生成色带和数字。封面用 `open`，图册用 `switch`，家长档案用 `filter`。空组保留零值并禁用。 |
 | 连续任务 | `ActivityNavigation`、`TaskHeading`、`ProgressTrack` | 提供真实进度与单位，总数为零时不画进度。导航按钮与内容分开，题面只留必要指令。 |
 | 游戏反馈 | `GameActionBar` | 反馈与下一步同区。绿色和对勾表示答对，琥珀色和回转箭头表示可重试，蓝色表示自评练习。选择顺序使用数字。改答前不重复提交原答案。完成页展示玩法、练习词数和词图，不把练习数当分数。 |
+| 口头练习 | `PracticeNotice`、`OralPractice` | 就地呈现一条反馈。绿色对勾只表示确认说对，琥珀色区分示范和没听清，金色星光和深色文字提示「很接近啦！」，不使用按钮底色，可听示范或继续。蓝色麦克风表示识别中、不可用或已超时。保存后可重录或继续，不用弹窗拦住下一步。 |
 | 测试结果 | `ResultBanner`、`SectionTabs`、`PagedList` | 成绩或识别状态、角色和唯一主操作组成全宽首屏。区分词数、题数、录音段数。待识别、识别失败和等待人工核验时不显示最终分数。逐题与录音分组放在下方，默认收起，不预留侧栏。 |
 | 操作 | `ActionBar`、`ActionButton`、`BackButton`、`DirectionIcon` | 主要、次要和轻量操作分别用 `primary`、`secondary`、`quiet`。前进用 `forward`。录音中、危险操作保留各自状态。 |
 | 单幅词图 | `PictureFrame` | 题图保留原比例，蓝金角标在图外。成组选项、拼图碎片和遮罩玩法使用各自的棋盘布局。 |

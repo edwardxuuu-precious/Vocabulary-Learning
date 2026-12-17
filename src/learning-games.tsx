@@ -43,6 +43,7 @@ export function LearningGame({ activity, session, busy: appBusy, playing, onActi
               prompt:session.packGame&&activity.word.meaning?
                 <><strong>{activity.word.meaning}</strong><span>用英语怎么说？</span></>:'看图，说英文',
               revealed:!!saved.revealed,
+              playExample:session.reviewSupport||playing||accepted?undefined:()=>onAction('reveal'),
               answer:<div className="portal-answer"><strong lang="en">{activity.word.term}</strong><span>{activity.word.meaning}</span></div>,
               listen:<button className="turn-listen" disabled={busy||playing||accepted} onClick={()=>onAction('reveal')}
                 aria-label={saved.revealed?'再听答案':'揭晓并听答案'}>

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { checkContract } from './ui-audit/contract.ts';
 import {
   ActionBar, ActionButton, ActivityNavigation, BackButton, BookCard, BrandBar, CollectionLink, LessonBreakdown,
-  PageHeading, PanelHeading, ResultBanner, SectionTabs, TaskHeading, type BookCharacter
+  PageHeading, PanelHeading, PracticeNotice, ResultBanner, SectionTabs, TaskHeading, type BookCharacter
 } from '../src/ui-layout';
 
 // A static example. No API, study state, private images or credentials.
@@ -49,6 +49,11 @@ const sample=renderToStaticMarkup(<main className="app demo">
       </ActionBar>
       <output aria-live="polite" id="finished"></output>
     </section>
+    <section className="surface">
+      <h2>练习口答</h2>
+      <div className="demo-notices">{(['listening','matched','close','different','unclear','timeout','unavailable'] as const)
+        .map(phase=><PracticeNotice key={phase} phase={phase} retry/>)}</div>
+    </section>
   </section>
   <section id="part-1" aria-label={panels[1]} hidden>
     <ul className="palette">{palette.map(([key,name])=><li key={key}>
@@ -92,6 +97,7 @@ body{margin:0}
 .demo .playroom-links{width:100%;margin:var(--ui-space-6) 0}
 .demo .ui-sections button{padding-inline:var(--ui-space-2)}
 .demo .surface h2{overflow-wrap:anywhere}
+.demo-notices{display:flex;flex-wrap:wrap;gap:var(--ui-space-3)}
 .demo-result{margin-top:var(--ui-space-5)}
 .demo #art-tip{padding:var(--ui-space-4);background:var(--ui-surface);color:var(--ui-ink);border-radius:var(--ui-field-radius)}
 button{font:inherit;cursor:pointer}

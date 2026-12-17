@@ -42,6 +42,9 @@ export function matchesSpokenSentence(item:AssessmentItem,text:string){
 
 // Sound-equivalent spellings can occur in a transcript of an oral answer.
 const englishEquivalents:Record<string,string[]>={ate:['eight','8'],be:['bee','b'],are:['r'],all:['awl'],at:['@'],but:['butt']};
+export function equivalentSpelling(term:string,heard:string){
+  return Object.hasOwn(englishEquivalents,term)&&englishEquivalents[term].includes(heard);
+}
 const shortWordRivals:Record<string,string[]>={
   but:['bat','bet','bit','bud','put','cut','hut','butter'],
   at:['it','ate','eight','add','hat','bat','pat','mat','cat','out'],

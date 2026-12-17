@@ -85,7 +85,7 @@ export function ExpandedLearningGame({ activity: a, session, busy: appBusy, play
         {state.revealed && <p className="game-revealed-word">{a.word.term}</p>}
         {state.concealed?<OralPractice target={{sessionId:session.id,planVersion:session.learningPolicy?.version??1,activityId:a.id}}
           active={!appBusy} busy={appBusy} stopAudio={stopAudio} onBusy={setOralBusy}
-          gameTurn={{revealed:!!state.revealed,listen:<button className="turn-listen" disabled={busy||playing||accepted}
+          gameTurn={{revealed:!!state.revealed,playExample:session.reviewSupport||playing||accepted?undefined:()=>onAction('reveal'),listen:<button className="turn-listen" disabled={busy||playing||accepted}
             onClick={()=>onAction('reveal')} aria-label={state.revealed?'再听答案':'揭晓并听答案'}>
             <GameSoundIcon/>{playing?'播放中':state.revealed?'再听一遍':'听答案'}</button>}}/>:
           <button className="game-audio" disabled={busy || accepted} onClick={() => onAction('conceal')}><span aria-hidden="true">◌</span>藏起一个伙伴</button>}

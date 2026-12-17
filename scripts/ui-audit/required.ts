@@ -15,6 +15,7 @@ const pages=[
   'sample-save sample-help sample-custom sample-reward sample-sentence sample-reading sample-choose board-help'
 ];
 export const requiredCases=[
+  ...['unclear','different','matched','close','unavailable','timeout'].map(key=>'practice-'+key),
   ...pages.flatMap(line=>line.split(' ')),
   ...'retry questions recognition recordings complete failed processing meaning manual'.split(' ').map(key=>'result-'+key),
   ...'listen recognize sound read spell spell-filled judge memory recall practice-look practice-read practice-en-zh practice-zh-en'.split(' ').map(key=>'lesson-'+key),

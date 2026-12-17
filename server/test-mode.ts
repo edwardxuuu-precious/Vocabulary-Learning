@@ -29,14 +29,14 @@ class TestStore extends Store {
   }
 }
 
-export function createTestMode(source: Store, imageAvailable: (url: string) => boolean, services?: ChallengeServices,localRuntime?:Parameters<typeof createChallengeManager>[0]['localRuntime']) {
+export function createTestMode(source: Store, imageAvailable: (url: string) => boolean, services?: ChallengeServices,localRuntime?:Parameters<typeof createChallengeManager>[0]['localRuntime'],practiceCoach?:()=>Parameters<typeof createPracticeRecordings>[1]) {
   const now = () => source.clock().getTime(), leases = new Map<string, number>();
   let context: ReturnType<typeof open> | undefined;
   function open() {
     const store = new TestStore(source);
     // Sync before managers inspect or clean up test-only recordings.
     store.syncCatalogue();
-    return { store, grants: new AssessmentGrants(now), recordings: createPracticeRecordings(store),
+    return { store, grants: new AssessmentGrants(now), recordings: createPracticeRecordings(store,practiceCoach?.()),
       challenges: createChallengeManager({ store, dataDir: store.dataDir, imageAvailable, services,localRuntime }) };
   }
   return {
@@ -54,7 +54,7 @@ export function createTestMode(source: Store, imageAvailable: (url: string) => b
       return context;
     },
     exit(token: string) { leases.delete(token); },
-    async close() { leases.clear(); if (context) { await context.challenges.close(); context.store.close(); } },
+    async close() { leases.clear(); if (context) { context.recordings.close();await context.challenges.close(); context.store.close(); } },
   };
 }
 
@@ -72,5 +72,6 @@ export function allowedTestRoute(route: string, method: string) {
   if (route === '/api/session') return method === 'PATCH';
   if (/^\/api\/assessments\/[^/]+\/(recognition|result-audio)$/.test(route)) return method === 'GET';
   if (route === '/api/assessments' || /^\/api\/assessments\/[^/]+(?:\/(actions|responses|recordings|submit|review|retry|audio|listening))?$/.test(route)) return ['GET', 'POST'].includes(method);
+  if(/^\/api\/practice-recordings\/[^/]+\/feedback$/.test(route))return method==='GET';
   return (route === '/api/practice-recordings' || /^\/api\/practice-recordings\/[^/]+\/audio$/.test(route)) && ['GET', 'POST'].includes(method);
 }

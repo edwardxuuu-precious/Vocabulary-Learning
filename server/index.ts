@@ -41,6 +41,7 @@ import { createChallengeManager, type ChallengeServices } from './challenges.ts'
 import { localAssessmentRuntime } from './integrations/assessment-local.ts';
 import type { GamePlanOptions } from '../shared/game-registry.ts';
 import { createPracticeRecordings } from './practice-recordings.ts';
+import {createPracticeFeedback,type PracticeListener} from './practice-feedback.ts';
 import { allowedTestRoute, createTestMode } from './test-mode.ts';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,7 +54,7 @@ const unavailable: IntegrationStatus = {
 type Providers = typeof providers;
 interface ImageSnapshot { term:string; meaning:string; partOfSpeech?:Word['partOfSpeech']; pictureHint?:string; assetStatus:Word['assetStatus']; interests:string[]; interestVersion:number }
 type AppDialogue=Omit<ReturnType<typeof createDialogueProvider>,'prepare'|'prepareTurn'|'cancelPreparation'>&{prepare?:(conversationId?:string)=>Promise<unknown>;prepareTurn?:(conversationId?:string)=>Promise<void>;cancelPreparation?:()=>Promise<void>};
-export interface AppOptions { studyExecution?:boolean; observationAudience?:import('../shared/contracts.ts').ObservationAudience; rootDir?: string; clientDir?: string; dataDir?: string; integrations?: Partial<Providers>; dialogue?: AppDialogue; clock?: () => Date; diagnostics?: boolean; chatEnabled?: boolean; learningGames?: GamePlanOptions; challengeServices?: ChallengeServices }
+export interface AppOptions { studyExecution?:boolean; observationAudience?:import('../shared/contracts.ts').ObservationAudience; rootDir?: string; clientDir?: string; dataDir?: string; integrations?: Partial<Providers>; dialogue?: AppDialogue; clock?: () => Date; diagnostics?: boolean; chatEnabled?: boolean; learningGames?: GamePlanOptions; challengeServices?: ChallengeServices; practiceListener?:PracticeListener }
 
 
 export function createApp(options: AppOptions = {}) {
@@ -65,7 +66,9 @@ export function createApp(options: AppOptions = {}) {
   if(studyEnabled)store.enableSingleLearningTask();
   const parentGate = new ParentGate(dataDir);
   const assessmentGrants = new AssessmentGrants(options.clock ? () => options.clock!().getTime() : Date.now);
-  const practiceRecordings = createPracticeRecordings(store);
+  const practiceRuntime=options.dataDir===undefined?localAssessmentRuntime({evaluateFastEnglish:true}):undefined;
+  const practiceCoach=()=>createPracticeFeedback(practiceRuntime,options.practiceListener);
+  const practiceRecordings = createPracticeRecordings(store,practiceCoach());
   const integration = { ...providers, ...options.integrations };
   const dialogue:AppDialogue = options.dialogue ?? createDialogueProvider({ dataDir });
   const chatEnabled = options.chatEnabled ?? CHAT_ENABLED;
@@ -191,7 +194,7 @@ export function createApp(options: AppOptions = {}) {
     },
     cancelWord:(id:string)=>{batchImageControllers.get(id)?.abort();for(const job of store.read().jobs.filter(job=>job.wordId===id&&['queued','running'].includes(job.status)))cancelImageJob(job.id);},
   });
-  const testMode = createTestMode(store, availableImage, options.challengeServices,localRuntime);
+  const testMode = createTestMode(store, availableImage, options.challengeServices,localRuntime,practiceCoach);
   const observations=new WeakMap<Store,BusinessObservations>();
   const formal = { store, assessmentGrants, practiceRecordings, challenges };
   const server = http.createServer(async (req, res) => {
@@ -251,9 +254,12 @@ export function createApp(options: AppOptions = {}) {
         return {...store.state(integrations),learningReadyWordIds,learningMode:mode,
           study:studyEnabled?studyRuntimeState(store.read(),learningReadyWordIds,store.clock(),mode):undefined};
       };
-      const exerciseState = () => url.searchParams.get('view')==='play'
-        ? {...store.state(status,'play'),learningMode:testing?'test' as const:'child' as const}
-        : state();
+      const exerciseState = () => {
+        if(url.searchParams.get('view')!=='play')return state();
+        const view=store.state(status,'play');
+        practiceRecordings.prepareUpcoming(view.activeSession);
+        return {...view,learningMode:testing?'test' as const:'child' as const};
+      };
       if(route.startsWith('/api/study')&&!studyEnabled)throw new AppError('学习入口已切回兼容执行，现有记录仍保留。','STUDY_DISABLED',409);
       if(route==='/api/study'&&req.method==='GET')return json(res,(await state()).study);
       if(route==='/api/study/save'&&req.method==='POST'){
@@ -289,7 +295,10 @@ export function createApp(options: AppOptions = {}) {
       }
       if(route==='/api/study/start'&&req.method==='POST'){
         const body=await readJson(req,4096),ready=await readiness();
-        const target=store.startStudy(body,ready,testing?'test':'child');return json(res,{target,state:await state()});
+        const target=store.startStudy(body,ready,testing?'test':'child');
+        const updated=await state();
+        if(target.kind==='learning')practiceRecordings.prepareUpcoming(updated.activeSession);
+        return json(res,{target,state:updated});
       }
       const business=()=>{let instance=observations.get(store);if(!instance){instance=new BusinessObservations(store,testing?'test':options.observationAudience??'child');observations.set(store,instance);}return instance;};
       if(route.startsWith('/api/business')){
@@ -380,10 +389,11 @@ export function createApp(options: AppOptions = {}) {
         const readyMaterialKeys=input.action==='restart'?await readyGameMaterialKeys(data.words,data.words.filter(w=>ids.includes(w.id)),availableImage,async cue=>!!await integration.getCachedSpeech({...cue,tone:'clear',dataDir})):[];
         const session = store.manageSession(input,{...options.learningGames,readyMaterialKeys}); return json(res, { session, state: await state() });
       }
-      if(route==='/api/practice-recordings'||/^\/api\/practice-recordings\/[^/]+\/audio$/.test(route)){
+      if(route==='/api/practice-recordings'||/^\/api\/practice-recordings\/[^/]+\/(audio|feedback)$/.test(route)){
         const target=url.searchParams.has('sessionId')?{sessionId:url.searchParams.get('sessionId')??'',activityId:url.searchParams.get('activityId')??'',...(url.searchParams.has('planVersion')?{planVersion:Number(url.searchParams.get('planVersion')) as 1|2|3}:{})}:undefined;
         if(!target||req.headers.authorization)assessmentGrants.require(req.headers.authorization);
-        if(req.method==='GET'&&route==='/api/practice-recordings')return json(res,practiceRecordings.list(target));
+        if(req.method==='GET'&&route==='/api/practice-recordings')return json(res,practiceRecordings.list(target,url.searchParams.get('prepare')==='1'));
+        if(req.method==='GET'&&target&&route.endsWith('/feedback'))return json(res,await practiceRecordings.feedback(target,route.split('/')[3]));
         if(req.method==='POST'&&route==='/api/practice-recordings'&&target){
           if(req.headers['content-type']!=='audio/wav')throw new AppError('请上传本机录制的WAV声音。');
           return json(res,practiceRecordings.upload(target,url.searchParams.get('takeId')??'',await readBody(req,640044)));
@@ -639,7 +649,9 @@ export function createApp(options: AppOptions = {}) {
         const input=await readJson(req,1_000_000,true),readyWordIds=await readiness(),data=store.read(),daily=input.entry==='learn'||input.entry==='review'?entryRecommendation({...data,learningReadyWordIds:readyWordIds,settings:{...data.settings,learningStrategy:input.strategy==='classic'?'classic':input.strategy==='memory-loop'?'memory-loop':data.settings.learningStrategy??'memory-loop'}},input.entry,store.clock()):dailyLearningPlan(data,store.clock()),ids=input.mode==='lesson'&&data.lessonPlan?lessonSegment(data.lessonPlan,data).tasks.map(t=>t.wordId):Array.isArray(input.wordIds)?input.wordIds:(daily.tasks.length||input.entry?daily.tasks:supplementalLearningPlan(data,store.clock()).tasks).map(t=>t.wordId);
         const readyMaterialKeys=await readyGameMaterialKeys(data.words,data.words.filter(w=>ids.includes(w.id)),availableImage,async cue=>!!await integration.getCachedSpeech({...cue,tone:'clear',dataDir}));
         if(input.entry&&JSON.stringify([data.words,data.packs,data.lessonPlan])!==JSON.stringify([store.read().words,store.read().packs,store.read().lessonPlan]))throw new AppError('词语或安排刚刚变化，请刷新后再开始。','RECOMMENDATION_CHANGED',409);
-        return json(res,store.startSession('random',{...options.learningGames,readyMaterialKeys},input, (input.entry==='learn'||input.entry==='review')&&(input.mode===undefined||input.mode==='recommended')?readyWordIds:undefined));
+        const session=store.startSession('random',{...options.learningGames,readyMaterialKeys},input, (input.entry==='learn'||input.entry==='review')&&(input.mode===undefined||input.mode==='recommended')?readyWordIds:undefined);
+        practiceRecordings.prepareUpcoming(session);
+        return json(res,session);
       }
       if (req.method === 'POST' && route === '/api/session/review-support') { store.reviewSupportEvent(await readJson(req,4096)); return json(res, await exerciseState()); }
       if(req.method==='POST'&&route==='/api/session/daily-choice'){store.saveDailyLearningChoice(await readJson(req,50000),await readiness());return json(res,await state());}
@@ -685,7 +697,7 @@ export function createApp(options: AppOptions = {}) {
     reserve: seconds => store.reserve('stt', integration.estimateSttCost(seconds), seconds),
     settle: (id, seconds) => store.settle(id, seconds === 0 ? 0 : integration.estimateSttCost(seconds), seconds),
   });
-  return { server, store, dataDir, close: async () => { closed = true; claimPreparation();chatController?.abort(); for(const controller of ttsControllers)controller.abort();await Promise.all([packAudio.close(),packGames.close(),packImages.close(),imports.close(),challenges.close()]);await dialogue.close(); liveVoice.close(); for (const c of controllers.values()) c.abort();await Promise.allSettled(imageRuns.values()); await new Promise<void>((resolve, reject) => { if (!server.listening) return resolve(); server.close(error => error ? reject(error) : resolve()); server.closeIdleConnections(); }); await testMode.close(); store.close(); } };
+  return { server, store, dataDir, close: async () => { closed = true; practiceRecordings.close();claimPreparation();chatController?.abort(); for(const controller of ttsControllers)controller.abort();await Promise.all([packAudio.close(),packGames.close(),packImages.close(),imports.close(),challenges.close()]);await dialogue.close(); liveVoice.close(); for (const c of controllers.values()) c.abort();await Promise.allSettled(imageRuns.values()); await new Promise<void>((resolve, reject) => { if (!server.listening) return resolve(); server.close(error => error ? reject(error) : resolve()); server.closeIdleConnections(); }); await testMode.close(); store.close(); } };
 }
 
 function publicMessage(error: unknown) {

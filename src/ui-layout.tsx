@@ -1,7 +1,31 @@
+import type {PracticeFeedback} from '../shared/contracts';
 import type { ComponentPropsWithRef, ReactNode, Ref } from 'react';
 import { CollectionArt, type Collection } from './collection-art';
 import { visualTheme } from '../shared/visual-theme';
 import { lessonLabels, type LessonStatus } from '../shared/lesson-history';
+
+export function TaskIcon({kind}:{kind:'sound'|'mic'|'check'|'arrow'|'retry'|'stop'}){
+  return <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='sound'?<><path d="m10 4-5 5H2v6h3l5 5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></>:kind==='mic'?<><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/></>:kind==='check'?<path d="m5 12 4 4L20 5"/>:kind==='retry'?<><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></>:kind==='stop'?<rect x="6" y="6" width="12" height="12" rx="2"/>:<path d="M4 12h16m-6-6 6 6-6 6"/>}</svg>;
+}
+
+export function PracticeNotice({phase,retry,hiddenAnswer=false}:{phase:PracticeFeedback|'listening';retry:boolean;hiddenAnswer?:boolean}){
+  const text={
+    listening:'正在识别…',
+    matched:'说对啦！',
+    close:'很接近啦！',
+    different:hiddenAnswer?'听起来不一样，先听一听':retry?'听起来不一样，跟着读':'听起来不一样',
+    unclear:retry?'没听清，可以再说一次':'这次没听清',
+    unavailable:'已录好，暂时无法识别',
+    timeout:'已录好，识别超时了',
+  }[phase];
+  const icon=phase==='matched'?'check':phase==='different'?'sound':phase==='unclear'?'retry':'mic';
+  return <span className="practice-notice" data-feedback={phase} role="status" aria-atomic="true">
+    {phase==='close'?<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9Z"/>
+      <path d="M19 1c.5 3 1 4 4 4.5-3 .5-3.5 1.5-4 4.5-.5-3-1-4-4-4.5 3-.5 3.5-1.5 4-4.5Z"/>
+    </svg>:<TaskIcon kind={icon}/>}{text}
+  </span>;
+}
 
 export function DirectionIcon({back = false, compact = false}:{back?:boolean; compact?:boolean}) {
   return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
