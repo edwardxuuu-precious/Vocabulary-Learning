@@ -39,13 +39,9 @@
 .game-truck i { position:absolute; width:20px; height:20px; bottom:-15px; left:10px; background:#586d88; border:4px solid #eff5ff; border-radius:50%; }
 .game-truck i:last-child { left:80px; }
 .game-delivery.is-loaded .game-truck { transform:translateX(28px); }
-.game-portal-window { position:relative; display:grid; place-items:center; width:min(62vw,290px); aspect-ratio:1; margin:8px 0; }
-.game-portal-ring { position:absolute; inset:0; border:14px solid #aa98d5; border-radius:50%; box-shadow:0 0 0 7px #e8e0f6,0 0 35px #b3a2df55,inset 0 0 28px #bbaade55; background:#f6f1fd; }
-.game-portal-window.is-open .game-portal-ring { border-color:#7db8b2; box-shadow:0 0 0 7px #d8ede7,0 0 35px #94c6ba44; background:#eff9f3; }
-.game-portal-window img { position:relative; width:74%; height:74%; object-fit:contain; border-radius:50%; }
 .game-revealed-word { margin:0; font-size:28px; font-weight:600; color:#4c5280; }
 @keyframes game-point { 50% { transform:rotate(-16deg) translateY(-7px); } }
-@media(max-width:600px) { .game-stage { gap:14px; padding:0 14px; } .game-prompt { font-size:18px; } .game-picture-choices { gap:9px; } .game-picture { padding:5px; border-radius:18px; border-width:2px; } .game-picture img { border-radius:12px; } .game-flip-card { min-height:108px; width:146px; } .game-feedback { font-size:18px; } .game-portal-window { width:240px; max-width:76vw; } }
-@media(min-width:601px) and (max-height:760px) { .game-stage { gap:10px; } .game-page { padding-bottom:18px; } .game-picture-choices { max-width:540px; } .game-delivery { height:66px; } .game-audio { min-height:52px; padding:8px 24px; } .game-flip-card { min-height:96px; } .game-portal-window { width:230px; } .game-portal-ring { border-width:11px; } .game-revealed-word { font-size:25px; } }
-@media(min-width:601px) and (max-height:680px) { .game-stage { gap:8px; } .game-page .lesson-guide { min-height:56px; margin-bottom:0; } .game-portal-window { width:190px; } .game-next { min-height:60px; padding:10px 20px; font-size:22px; } }
+@media(max-width:600px) { .game-stage { gap:14px; padding:0 14px; } .game-prompt { font-size:18px; } .game-picture-choices { gap:9px; } .game-picture { padding:5px; border-radius:18px; border-width:2px; } .game-picture img { border-radius:12px; } .game-flip-card { min-height:108px; width:146px; } .game-feedback { font-size:18px; } }
+@media(min-width:601px) and (max-height:760px) { .game-stage { gap:10px; } .game-page { padding-bottom:18px; } .game-picture-choices { max-width:540px; } .game-delivery { height:66px; } .game-audio { min-height:52px; padding:8px 24px; } .game-flip-card { min-height:96px; } .game-revealed-word { font-size:25px; } }
+@media(min-width:601px) and (max-height:680px) { .game-stage { gap:8px; } .game-page .lesson-guide { min-height:56px; margin-bottom:0; } .game-next { min-height:60px; padding:10px 20px; font-size:22px; } }
 @media(prefers-reduced-motion:reduce) { .game-hand { animation:none; } .game-truck { transition:none; } }

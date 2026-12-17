@@ -1,4 +1,4 @@
-/* Approved illustrated learning hall. Navigation and learning evidence stay in main.tsx. */
+/* Standalone entry-flow prototype only. Production uses playroom-home.css. */
 .screen-home{background:#e9f3fb;min-height:100svh}
 .entry-home{position:relative;isolation:isolate;display:grid;align-items:center;width:100%;min-height:100svh;background:linear-gradient(150deg,#e4f2ff 0%,#f5f7f8 48%,#f9eddb 100%);color:#20334b;animation:entry-home-reveal .35s ease both}
 .entry-home button{cursor:pointer}

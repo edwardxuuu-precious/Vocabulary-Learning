@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { visualTheme } from '../shared/visual-theme.ts';
 import { createApp } from '../server/index.ts';
 
 async function fixture() {
@@ -17,6 +18,10 @@ async function fixture() {
     getCachedSpeech:async input=>{assert.equal(input.locale,'en-US');assert.equal(input.tone,'clear');return cache.get(input.text);},
     estimateTtsCost:()=>0.01,synthesizeSpeech:async input=>{input.beforeRequest?.();calls++;if(fail)throw Object.assign(Error('mock quota'),{code:'SPEECH_QUOTA_EXCEEDED'});const filePath=await put(input.text);return{filePath,mode:'api',cached:false,costCny:0.01};},
   }});
+  // This fixture isolates the audio workflow with previously approved, current-theme picture versions.
+  app.store.mutate(data => {
+    for (const word of data.words.filter(word => ['apple','cat'].includes(word.term))) word.imageTheme = visualTheme.wordArtId;
+  });
   await new Promise<void>(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+(app.server.address() as {port:number}).port;
   async function request(path:string,method='GET',body?:unknown){const response=await fetch(base+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});return{status:response.status,body:await response.json()};}

@@ -1,3 +1,4 @@
+import {learningDay} from './learning-day.ts';
 import type { AppState, AssessmentData, LearningGoal, LearningStep, Word } from './contracts.ts';
 import { currentWordAttempt, isIndependentAnswer, latestAssessmentEvidence } from './learning-evidence.ts';
 export { currentWordAttempt } from './learning-evidence.ts';
@@ -16,7 +17,7 @@ export function goalObservations(data: Pick<AppState,'attempts'> & AssessmentDat
     const verified=!!assessed&&assessed.result==='correct'&&(goal!=='read'||assessed.source==='parent');
     const latest = attempts.slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).at(-1);
     const practices=(data.assessmentPractices??[]).filter(p=>p.wordId===word.id&&p.learningVersion===(word.learningVersion??0)&&p.dimension===(goal==='recognize'?'look':goal==='read'?'read':''));
-    return [goal, { attempts: attempts.length+practices.length, independent: independent.length, independentDays: new Set(independent.map(a=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(a.createdAt)))).size, recorded: attempts.filter(a=>a.oralStatus==='recorded').length+practices.filter(p=>p.oralStatus==='recorded').length, skipped: attempts.filter(a=>a.oralStatus==='skipped').length+practices.filter(p=>p.oralStatus==='skipped').length, verified:Number(verified), needsPractice:!!latest && (!latest.correct || latest.hinted || latest.practiceOnly), latestAt:latest?.createdAt }];
+    return [goal, { attempts: attempts.length+practices.length, independent: independent.length, independentDays: new Set(independent.map(a=>learningDay(new Date(a.createdAt)))).size, recorded: attempts.filter(a=>a.oralStatus==='recorded').length+practices.filter(p=>p.oralStatus==='recorded').length, skipped: attempts.filter(a=>a.oralStatus==='skipped').length+practices.filter(p=>p.oralStatus==='skipped').length, verified:Number(verified), needsPractice:!!latest && (!latest.correct || latest.hinted || latest.practiceOnly), latestAt:latest?.createdAt }];
   })) as Record<LearningGoal,{attempts:number;independent:number;independentDays:number;recorded:number;skipped:number;verified:number;needsPractice:boolean;latestAt?:string}>;
 }
 

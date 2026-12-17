@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -507,6 +508,7 @@ test('pinned official CLI accepts lockdown TOML and advertises the text-only pro
   }finally{
     if(timer)clearTimeout(timer);childProcess.stdin.end();
     if(process.platform==='win32'&&childProcess.pid){const killer=spawn(join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(childProcess.pid),'/T','/F'],{shell:false,windowsHide:true,stdio:'ignore'});killer.on('error',()=>childProcess.kill());await new Promise<void>(resolveExit=>{killer.once('close',()=>resolveExit());});}else childProcess.kill();
-    if(directory.startsWith(join(tmpdir(),'word-dialogue-cli-')))rmSync(directory,{recursive:true,force:true});
+    // On Windows the CLI can hold its temporary working directory briefly after taskkill exits.
+    if(directory.startsWith(join(tmpdir(),'word-dialogue-cli-')))await rm(directory,{recursive:true,force:true,maxRetries:8,retryDelay:125});
   }
 });

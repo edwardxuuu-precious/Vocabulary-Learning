@@ -1,7 +1,8 @@
 import {buildLearningSession} from './learning-sessions.ts';
+import {approvedIllustrations,type IllustrationApproval} from '../shared/illustration-review.ts';
 import type {LearningTask} from '../shared/contracts.ts';
 import {validStudyMigration} from './study-migration.ts';
-import {nextStudyStep,studyStepCovered} from '../shared/study-progress.ts';
+import {nextStudyStep,orderedStudySteps,studyStepCovered} from '../shared/study-progress.ts';
 import {saveLearningPosition} from './learning-position.ts';
 import {startStudyExecution} from './study-execution.ts';
 import type {StudyExecutionData} from '../shared/study-execution.ts';
@@ -16,7 +17,7 @@ import { protectNewWordRecallGap } from '../shared/new-word-flow.ts';
 import { entryRecommendation, recommendedEntrySession } from '../shared/entry-recommendation.ts';
 import { adaptiveMainlineActivities } from '../shared/adaptive-mainline.ts';
 import { blankGuidance, ruleGuide, validGuidance } from '../shared/learning-guidance.ts';
-import {entryScopeCurrent,learnedReviewWords,requestEntrySource,sameLearningEntry,validEntrySource} from '../shared/learning-entry.ts';
+import {entryScopeCurrent,learnedReviewWords,requestEntrySource,sameLearningEntry,validEntrySource,parkedLearningSession} from '../shared/learning-entry.ts';
 import { mainlineActivities } from '../shared/mainline-experience.ts';
 import { fixedPackGame, randomPackGame } from '../shared/pack-games.ts';
 import { validGameMaterial, extendedKinds } from '../shared/game-materials.ts';
@@ -35,7 +36,7 @@ import { partsOfSpeech, packContentRevision } from '../shared/vocabulary.ts';
 import { activityDone, buildActivities, currentActivity } from '../shared/game-plan.ts';
 import { memoryLoopKinds, memoryLoopTasks, arrangeMemoryLoop, freezeMemoryLoop, pendingLearningCheckpoint, recallFirstActivity, transitionMemoryRecall, validMemoryLoopPolicy } from '../shared/learning-policy.ts';
 import { validGameSession } from './game-validation.ts';
-import { assessmentAction, createAssessment, validateAssessmentData } from './assessments.ts';
+import { adoptPendingSystemRounds, assessmentAction, createAssessment, createSystemAssessment, prepareRetrySentenceChoices, validateAssessmentData } from './assessments.ts';
 import { assessmentDimensions, practiceDimension, practiceStep } from '../shared/assessment.ts';
 import type { AssessmentData, BadgeAward, LearningStartRequest } from '../shared/contracts.ts';
 import { seededRandom, recallGame, gameDefinition, gameRegistry, type GamePlanOptions } from '../shared/game-registry.ts';
@@ -53,6 +54,7 @@ export class AppError extends Error {
 }
 interface Charge { id: string; month: string; reserved: number; actual?: number; kind: 'tts' | 'stt'; units: number }
 export interface StoredData extends AssessmentData,StudyExecutionData {
+  illustrationApprovals?:IllustrationApproval[];
   learningTaskPolicy?:1;
   companionRewards?: CompanionRewardLedger;
   dailyLearningChoice?:DailyLearningChoice;
@@ -193,24 +195,32 @@ function migrateSamplePack(data: StoredData, now: Date) {
 }
 
 export class Store {
+  private artBySource?:Map<string,string>;
+  illustrationFor(source:string){
+    this.artBySource??=approvedIllustrations(this.read());
+    return this.artBySource.get(source);
+  }
   db: DatabaseSync;
   screenTime:ScreenTime;
   dataDir: string;
   clock: () => Date;
-  constructor(dataDir: string, clock = () => new Date()) {
+  constructor(dataDir: string, clock = () => new Date(), mode:'server'|'maintenance'='server') {
     this.dataDir = path.resolve(dataDir); this.clock = clock; mkdirSync(this.dataDir, { recursive: true });
     this.db = new DatabaseSync(path.join(this.dataDir, 'playroom.sqlite'));
     this.db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS documents (id INTEGER PRIMARY KEY CHECK (id=1), body TEXT NOT NULL)');
     this.screenTime=new ScreenTime(this.db,()=>this.clock());
     if (!this.db.prepare('SELECT id FROM documents WHERE id=1').get()) this.db.prepare('INSERT INTO documents(id,body) VALUES(1,?)').run(JSON.stringify(seed(clock())));
-    this.mutate(data => {
+    if(mode==='server')this.mutate(data => {
       migrateSamplePack(data, this.clock());
+      adoptPendingSystemRounds(data);
+      prepareRetrySentenceChoices(data);
       for (const job of data.jobs) if (job.status === 'queued' || job.status === 'running') { job.status = 'error'; job.error = '服务重启，生成任务已中断，可以重新生成。'; const word = data.words.find(w => w.id === job.wordId); if (word?.assetStatus === 'generating') word.assetStatus = word.imageSource === 'builtin' ? 'approved' : 'error'; }
     });
   }
   close() { this.db.close(); }
   read(): StoredData { const data = JSON.parse((this.db.prepare('SELECT body FROM documents WHERE id=1').get() as { body: string }).body) as StoredData; data.assessments ??= []; data.assessmentAttempts ??= []; data.assessmentProgress ??= []; data.assessmentPractices ??= []; return data; }
   mutate<T>(fn: (data: StoredData) => T): T {
+    this.artBySource=undefined;
     this.db.exec('BEGIN IMMEDIATE');
     try { const data = this.read(); const result = fn(data); this.reconcileSessions(data); syncLessonProgress(data.lessonPlan, data.sessions); recordBadgeAwards(data, this.clock()); recordCompanionRewards(data, this.clock()); this.db.prepare('UPDATE documents SET body=? WHERE id=1').run(JSON.stringify(data)); this.db.exec('COMMIT'); return clone(result); }
     catch (error) { this.db.exec('ROLLBACK'); throw error; }
@@ -223,7 +233,7 @@ export class Store {
     if(data.learningTaskPolicy===1){
       const current=this.activeLearningSession(data);
       data.activeLearningSessionId=current?.id??null;
-      for(const session of data.sessions)if(!session.completedAt&&!session.suspendedAt&&session.id!==current?.id){
+      for(const session of data.sessions)if(!session.completedAt&&!session.suspendedAt&&!session.keepForResume&&session.id!==current?.id){
         session.suspendedAt=this.clock().toISOString();session.endReason='replaced';
         if(current)session.replacementSessionId=current.id;
       }
@@ -263,16 +273,20 @@ export class Store {
     }
     if (data.activeLearningSessionId && !data.sessions.some(session => session.id === data.activeLearningSessionId && !session.completedAt && !session.suspendedAt)) data.activeLearningSessionId = null;
   }
-  state(integrations: IntegrationStatus): AppState {
+  state(integrations: IntegrationStatus, view?:'play'): AppState {
     const data = this.read(), month = monthKey(this.clock()), charges = data.charges.filter(c => c.month === month);
-    return { learningTaskPolicy:data.learningTaskPolicy, screenTime:this.screenTime.view(), dailyLearningChoice:data.dailyLearningChoice, lessonPlan: data.lessonPlan, profile: data.profile, settings: data.settings, packs: data.packs.filter(pack => !pack.deletedAt), words: data.words.filter(word => !word.deletedAt), progress: data.progress, attempts: data.attempts,
+    const common = { learningTaskPolicy:data.learningTaskPolicy, screenTime:this.screenTime.view(), dailyLearningChoice:data.dailyLearningChoice, lessonPlan: data.lessonPlan, profile: data.profile, settings: data.settings, packs: data.packs.filter(pack => !pack.deletedAt), words: data.words.filter(word => !word.deletedAt), progress: data.progress, attempts: data.attempts,
+      activeSession: this.activeLearningSession(data), learningNow: this.clock().toISOString(), stickers: data.stickers, companionUnlocks: companionUnlockSummary(data.companionRewards), integrations, usage: { month, budgetCny: data.settings.monthlyBudgetCny, estimatedCny: Number(charges.reduce((s,c) => s + (c.actual ?? c.reserved), 0).toFixed(6)),
+        ttsCharacters: charges.filter(c => c.kind === 'tts').reduce((s,c) => s+c.units, 0), sttSeconds: charges.filter(c => c.kind === 'stt').reduce((s,c) => s+c.units, 0), imageJobs: data.jobs.filter(j => monthKey(new Date(j.createdAt)) === month).length } };
+    // The current exercise consumes committed session state and evidence. Other screens request the full archive.
+    if(view==='play')return {...common,view};
+    return {...common,
       sentenceStudies:data.sentenceStudies??[],assessments: data.assessments, assessmentAttempts: data.assessmentAttempts, assessmentProgress: data.assessmentProgress, assessmentPractices: data.assessmentPractices,
-      reviewHistory: routineReviewCompletions(data,this.clock()), activeSession: this.activeLearningSession(data),
+      reviewHistory: routineReviewCompletions(data,this.clock()),
       resumableSessions: data.sessions.filter(s => !s.completedAt && !s.suspendedAt).reverse().sort((a, b) => Number(b.id === data.activeLearningSessionId) - Number(a.id === data.activeLearningSessionId) || (b.lastResumedAt ?? b.startedAt).localeCompare(a.lastResumedAt ?? a.startedAt)),
       lastCompletedSession: data.sessions.find(s => s.id === data.lastCompletedLearningSessionId && s.completedAt && s.rewardGranted) ?? data.sessions.filter(s => s.completedAt && s.rewardGranted && !s.suspendedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))[0] ?? null,
-      learningHistory: learningEncounters(data), learningNow: this.clock().toISOString(),
-      stickers: data.stickers, growth: childGrowth(data, this.clock()), companionUnlocks: companionUnlockSummary(data.companionRewards), integrations, usage: { month, budgetCny: data.settings.monthlyBudgetCny, estimatedCny: Number(charges.reduce((s,c) => s + (c.actual ?? c.reserved), 0).toFixed(6)),
-        ttsCharacters: charges.filter(c => c.kind === 'tts').reduce((s,c) => s+c.units, 0), sttSeconds: charges.filter(c => c.kind === 'stt').reduce((s,c) => s+c.units, 0), imageJobs: data.jobs.filter(j => monthKey(new Date(j.createdAt)) === month).length } };
+      learningHistory: learningEncounters(data),
+      growth: childGrowth(data, this.clock()) };
   }
   private activeLearningSession(data: StoredData) {
     if (data.activeLearningSessionId === null) return null;
@@ -386,7 +400,7 @@ export class Store {
     if (!changed) return;
     if (body.assetStatus === 'approved') throw new AppError('请先保存词义，再重新准备并确认图片。');
     if ((row.term !== word.term || row.meaning !== word.meaning || row.partOfSpeech !== word.partOfSpeech) && body.pictureHint === undefined) { delete row.pictureHint; delete row.usageNote; }
-    delete word.partOfSpeech; delete word.pictureHint; delete word.usageNote; delete word.error; delete word.gameMaterials;
+    delete word.partOfSpeech; delete word.pictureHint; delete word.usageNote; delete word.error; delete word.gameMaterials; delete word.pictureTest;
     Object.assign(word, row); word.assetStatus = 'draft'; word.imageUrl = '/assets/placeholder.svg'; word.imageSource = 'builtin';
     word.learningResetAt = this.clock().toISOString(); word.learningVersion = (word.learningVersion ?? 0) + 1;
     data.progress = data.progress.filter(progress => progress.wordId !== word.id);
@@ -394,6 +408,15 @@ export class Store {
   updateWord(id: string, body: Record<string, unknown>, availableImage: (url: string) => boolean) {
     this.mutate(data => {
       const word = data.words.find(w => w.id === id && !w.deletedAt); if (!word) throw new AppError('找不到单词。', 'NOT_FOUND', 404);
+      if (body.pictureTest !== undefined) {
+        const use = body.pictureTest as Word['pictureTest'];
+        if (Object.keys(body).length!==1 || !use || !['study','quiz'].includes(use.use) || word.assetStatus!=='approved'
+          || use.imageUrl!==word.imageUrl || use.learningVersion!==(word.learningVersion??0) || !availableImage(word.imageUrl)) {
+          throw new AppError('图片或词义已变化，请重新查看当前图片。','PACK_IMAGE_REVIEW_STALE',409);
+        }
+        word.pictureTest = {imageUrl:word.imageUrl, learningVersion:use.learningVersion, use:use.use};
+        return;
+      }
       this.changeWord(data, word, body);
       if (data.words.some(other => other.id !== id && !other.deletedAt && other.packId === word.packId && other.term.toLowerCase() === word.term.toLowerCase())) throw new AppError('词表中已有相同的英文，请合并重复词。');
       if (body.assetStatus !== undefined) {
@@ -431,6 +454,7 @@ export class Store {
     });
   }
   sentenceStudy(body:Record<string,unknown>){return this.mutate(data=>sentenceStudyAction(data,body,this.clock()));}
+  createSystemAssessment(body:Record<string,unknown>){return this.mutate(data=>createSystemAssessment(data,body,this.clock()));}
   createAssessment(body: Record<string, unknown>) { return this.mutate(data => createAssessment(data, body, this.clock())); }
   assessmentAction(id: string, body: Record<string, unknown>, imageAvailable: (url: string) => boolean = () => true) { return this.mutate(data => assessmentAction(data, id, body, this.clock(), imageAvailable)); }
   assessmentPractice(body: Record<string, unknown>) {
@@ -441,7 +465,7 @@ export class Store {
       const id = `${body.sessionId}:${body.wordId}:${dimension}`;
       if(session)requireLearningPlanVersion(session,body.planVersion);
       if (data.assessmentPractices?.some(practice => practice.id === id)) return session;
-      if (!session || session.completedAt || session.suspendedAt || !session.tasks || !word || word.assetStatus !== 'approved' || !data.packs.some(pack => pack.id === word.packId && pack.enabled) || (word.learningVersion ?? 0) !== body.learningVersion) throw new AppError('这道弱项练习已经变化。', 'ASSESSMENT_PRACTICE_STALE', 409);
+      if (!session || session.completedAt || session.suspendedAt || parkedLearningSession(session,data.activeLearningSessionId) || !session.tasks || !word || word.assetStatus !== 'approved' || !data.packs.some(pack => pack.id === word.packId && pack.enabled) || (word.learningVersion ?? 0) !== body.learningVersion) throw new AppError('这道弱项练习已经变化。', 'ASSESSMENT_PRACTICE_STALE', 409);
       if(!entryScopeCurrent(data,session))throw new AppError('本轮词义或素材已变化，请家长确认。','SESSION_STALE',409);
       requireLearningPlanVersion(session, body.planVersion);
       requireCheckpointAcknowledged(session);
@@ -499,20 +523,20 @@ export class Store {
     });
   }
   startStudy(body:Record<string,unknown>,readyWordIds:string[],mode:'child'|'test') {
-    return this.mutate(data=>startStudyExecution(data,body,{now:this.clock(),mode,readyWordIds,build:(tasks,_purpose,requestId)=>{
+    return this.mutate(data=>startStudyExecution(data,body,{now:this.clock(),mode,readyWordIds,build:(tasks,_purpose,requestId,explicitNew)=>{
       const includesNew=tasks.some(task=>task.mode==='new');
-      return this.buildSession(data,'random',{}, {mode:'recommended',entry:includesNew?'learn':'review',strategy:'memory-loop',requestId,...(includesNew?{startNew:true}:{})},readyWordIds,tasks);
+      return this.buildSession(data,'random',{}, {mode:'recommended',entry:includesNew?'learn':'review',strategy:'memory-loop',requestId,...(includesNew?{startNew:true}:{})},readyWordIds,tasks,explicitNew);
     }}));
   }
   startSession(withGames: boolean | 'random' = false, gameOptions: GamePlanOptions = {}, input: LearningStartRequest = {}, readyWordIds?:string[]) {
     return this.mutate(data => this.buildSession(data, withGames, gameOptions, input, readyWordIds));
   }
-  private buildSession(data:StoredData,withGames:boolean|'random',gameOptions:GamePlanOptions,input:LearningStartRequest,readyWordIds?:string[],studyTasks?:LearningTask[]){return buildLearningSession(data,{clock:this.clock,activeLearningSession:d=>this.activeLearningSession(d)},withGames,gameOptions,input,readyWordIds,studyTasks);}
+  private buildSession(data:StoredData,withGames:boolean|'random',gameOptions:GamePlanOptions,input:LearningStartRequest,readyWordIds?:string[],studyTasks?:LearningTask[],explicitNew?:true){return buildLearningSession(data,{clock:this.clock,activeLearningSession:d=>this.activeLearningSession(d)},withGames,gameOptions,input,readyWordIds,studyTasks,explicitNew);}
   attempt(body: Record<string, unknown>) {
     return this.mutate(data => {
       if (typeof body.id === 'string') { const existing = data.attempts.find(a => a.id === body.id); if (existing) { const owner=data.sessions.find(row=>row.id===existing.sessionId);if(owner)requireLearningPlanVersion(owner,body.planVersion);return existing; } }
       const session = data.sessions.find(s => s.id === body.sessionId);
-      if (!session || session.completedAt || session.suspendedAt || !session.wordIds.includes(String(body.wordId))) throw new AppError('这道题不在当前学习中。', 'SESSION_INVALID');
+      if (!session || session.completedAt || session.suspendedAt || parkedLearningSession(session,data.activeLearningSessionId) || !session.wordIds.includes(String(body.wordId))) throw new AppError('这道题不在当前学习中。', 'SESSION_INVALID');
       if(!entryScopeCurrent(data,session))throw new AppError('本轮词义或素材已变化，请家长确认。','SESSION_STALE',409);
       requireLearningPlanVersion(session, body.planVersion);
       requireCheckpointAcknowledged(session);
@@ -554,6 +578,7 @@ export class Store {
     return this.mutate(data => {
       const session = data.sessions.find(item => item.id === body.sessionId);
       if (!session || session.suspendedAt || !session.activities || typeof body.activityId !== 'string' || !gameActions.includes(body.action as any) || body.selectedId !== undefined && typeof body.selectedId !== 'string' || Object.keys(body).some(key => !['sessionId','activityId','action','selectedId','planVersion'].includes(key))) throw new AppError('游戏请求无效。', 'GAME_INVALID');
+      if(parkedLearningSession(session,data.activeLearningSessionId))throw new AppError('请先打开要继续的这轮学习。','SESSION_PLAN_CHANGED',409);
       if(!entryScopeCurrent(data,session))throw new AppError('本轮词义或素材已变化，请家长确认。','SESSION_STALE',409);
       requireLearningPlanVersion(session, body.planVersion);
       const activity = session.activities.find(item => item.id === body.activityId);
@@ -607,6 +632,7 @@ export class Store {
     return this.mutate(data=>{
       const session=data.sessions.find(row=>row.id===body.sessionId),action=body.action;
       if(!session?.reviewSupport||session.suspendedAt||!['help','retry','retry-help'].includes(String(action))||Object.keys(body).some(key=>!['sessionId','planVersion','activityId','action','status','hinted','selectedId'].includes(key)))throw new AppError('复习帮助请求无效。','REVIEW_SUPPORT_INVALID');
+      if(parkedLearningSession(session,data.activeLearningSessionId))throw new AppError('请先打开要继续的这轮学习。','SESSION_PLAN_CHANGED',409);
       requireLearningPlanVersion(session,body.planVersion);
       if(!entryScopeCurrent(data,session))throw new AppError('词义或素材已变化，已有进度保留，请家长确认。','SESSION_STALE',409);
       const activity=session.activities?.find(row=>row.id===body.activityId);
@@ -672,6 +698,7 @@ export class Store {
       if (body.sessionId === undefined && data.sessions.filter(s => !s.completedAt && !s.suspendedAt).length > 1) throw new AppError('有多轮学习未完成，请明确指定这一轮。', 'SESSION_ID_REQUIRED', 409);
       const session = body.sessionId === undefined ? this.activeLearningSession(data) ?? [...data.sessions].reverse().find(s => !s.suspendedAt) : data.sessions.find(s => s.id === body.sessionId && !s.suspendedAt);
       if (!session) throw new AppError('没有进行中的这轮学习，请返回大厅重新连接。', 'SESSION_INVALID');
+      if(parkedLearningSession(session,data.activeLearningSessionId))throw new AppError('请先打开要继续的这轮学习。','SESSION_PLAN_CHANGED',409);
       if(!entryScopeCurrent(data,session))throw new AppError('本轮词义或素材已变化，请家长确认。','SESSION_STALE',409);
       requireLearningPlanVersion(session, body.planVersion);
       if (body.checkpointId !== undefined) {
@@ -752,12 +779,14 @@ export class Store {
   }
   restoreBackup(input: unknown) {
     const backup = validateBackup(input);
+    prepareRetrySentenceChoices(backup.data);
     for(const recording of backup.data.practiceRecordings??[])recording.status='missing';
     // Raw recordings never travel in a backup. Restored pending answers require a new challenge.
     for (const session of backup.data.assessments ?? []) if (session.workflow === 'recorded') {
       for (const item of session.items) if (item.response?.recording && !item.reviews?.length) item.response.recording.status = 'missing';
       if (session.job && session.job.status !== 'review') { session.job.status = 'interrupted'; session.job.error = '备份不含原音，待核验回答请重新测试。'; }
     }
+    adoptPendingSystemRounds(backup.data);
     for (const file of backup.files) {
       let ancestor = path.dirname(path.join(this.dataDir, file.path));
       while (!existsSync(ancestor)) ancestor = path.dirname(ancestor);
@@ -777,6 +806,7 @@ export class Store {
       const awards = new Map((backup.data.badgeAwards ?? []).map(award => [award.badgeId, award]));
       for (const award of data.badgeAwards ?? []) awards.set(award.badgeId, award);
       const companionRewards = mergeCompanionRewards(data.companionRewards, backup.data.companionRewards);
+      data.illustrationApprovals=backup.data.illustrationApprovals;
       Object.assign(data, backup.data); data.companionRewards = companionRewards; data.activeLearningSessionId = backup.data.activeLearningSessionId; data.lastCompletedLearningSessionId = backup.data.lastCompletedLearningSessionId; data.charges = [...charges.values()]; data.badgeAwards = [...awards.values()]; migrateSamplePack(data, this.clock());
       for (const job of data.jobs) if (job.status === 'running' || job.status === 'queued') { job.status = 'cancelled'; job.error = '从备份恢复后，请重新开始生成。'; }
     });
@@ -799,6 +829,10 @@ export function validateBackup(input: unknown): { data: StoredData; files: { pat
   if (d.packs.length > 20000 || !unique(d.packs) || d.packs.some((p:any) => !text(p.title,80) || !date(p.createdAt) || typeof p.enabled !== 'boolean' || (p.isSample !== undefined && typeof p.isSample !== 'boolean') || (p.confirmedAt !== undefined && !date(p.confirmedAt)) || (p.deletedAt !== undefined && (!date(p.deletedAt) || p.enabled)))) throw new AppError('备份词表无效。');
   const packIds = new Set(d.packs.map((p:any) => p.id));
   if (d.words.length > 20000 || !unique(d.words) || d.words.some((w:any) => !packIds.has(w.packId) || !['approved','draft','review','error','generating'].includes(w.assetStatus) || !['builtin','codex','upload'].includes(w.imageSource) || validateRows([w]).errors.length || !media(w.imageUrl) || (w.imageTheme !== undefined && (!text(w.imageTheme,80) || !/^[a-z0-9-]+$/.test(w.imageTheme))) || (w.error !== undefined && !text(w.error,2000)) || (w.learningResetAt !== undefined && !date(w.learningResetAt)) || (w.learningVersion !== undefined && !count(w.learningVersion)) || (w.deletedAt !== undefined && (!date(w.deletedAt) || w.assetStatus !== 'draft')))) throw new AppError('备份单词或素材路径无效。');
+  if(d.words.some((w:Word)=>w.pictureTest!==undefined&&(!w.pictureTest||typeof w.pictureTest!=='object'
+    ||Object.keys(w.pictureTest).some(k=>!['imageUrl','learningVersion','use'].includes(k))
+    ||!media(w.pictureTest.imageUrl)||!count(w.pictureTest.learningVersion)||!['study','quiz'].includes(w.pictureTest.use))))
+    throw new AppError('备份中的图片出题设置无效。');
   const wordIds = new Set(d.words.map((w:any) => w.id));
   if(!validSentenceStudies(d.sentenceStudies,wordIds as Set<string>))throw new AppError('备份短句学习记录无效。');
   if (d.lessonPlan !== undefined && !validLessonPlan(d.lessonPlan, wordIds as Set<string>)) throw new AppError('备份课堂安排无效。');
@@ -808,6 +842,7 @@ export function validateBackup(input: unknown): { data: StoredData; files: { pat
   if (d.sessions.length > 100000 || !unique(d.sessions) || d.sessions.some((s:any) => !Array.isArray(s.wordIds) || !Array.isArray(s.completedWordIds) || s.wordIds.some((id:unknown) => typeof id !== 'string' || !wordIds.has(id)) || s.completedWordIds.some((id:unknown) => !s.wordIds.includes(id)) || new Set(s.wordIds).size !== s.wordIds.length || new Set(s.completedWordIds).size !== s.completedWordIds.length || !date(s.startedAt) || (s.completedAt !== undefined && !date(s.completedAt)) || (s.suspendedAt !== undefined && (!date(s.suspendedAt) || s.completedAt !== undefined || s.rewardGranted)) || typeof s.rewardGranted !== 'boolean')) throw new AppError('备份学习会话无效。');
   if (d.sessions.some((s:any) => s.mode !== undefined && !['recommended','relearn','practice'].includes(s.mode) || s.practiceOnly !== undefined && typeof s.practiceOnly !== 'boolean' || s.mode && s.mode !== 'recommended' && s.practiceOnly !== true || s.requestId !== undefined && (typeof s.requestId !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(s.requestId)) || s.lastResumedAt !== undefined && !date(s.lastResumedAt) || s.exposures !== undefined && (!Array.isArray(s.exposures) || s.exposures.length > 20000 || new Set(s.exposures.map((entry:any)=>entry?.wordId)).size !== s.exposures.length || s.exposures.some((entry:any)=>!entry || !wordIds.has(entry.wordId) || !count(entry.learningVersion) || !date(entry.introducedAt))))) throw new AppError('备份学习模式或接触记录无效。');
   if(d.sessions.some((session:LearningSession)=>!validEntrySource(session)))throw new AppError('备份轮次来源无效。');
+  if(d.sessions.some((session:LearningSession)=>session.keepForResume!==undefined&&session.keepForResume!==true))throw new AppError('备份续学标记无效。');
   if (d.sessions.some((s:any) => s.practicePackId !== undefined && (!text(s.practicePackId,120) || !text(s.practicePackTitle,80) || !['practice','relearn'].includes(s.mode) || s.practiceOnly !== true || s.lessonPlanId !== undefined || !d.packs.some((pack:any) => pack.id === s.practicePackId) || s.wordIds.some((id:string) => !d.words.some((word:any) => word.id === id && word.packId === s.practicePackId))) || s.practicePackId === undefined && s.practicePackTitle !== undefined)) throw new AppError('备份词表练习范围无效。');
   if (d.sessions.some((s:LearningSession) => s.packGame !== undefined && (!s.packGame || typeof s.packGame !== 'object' || Array.isArray(s.packGame) || Object.keys(s.packGame).some(key=>!['selection','scopeWordIds'].includes(key)) || typeof s.packGame.selection !== 'string' || s.packGame.selection !== 'random' && !gameDefinition(s.packGame.selection) || !s.practicePackId || !s.practiceOnly || s.learningPolicy !== undefined || !Array.isArray(s.packGame.scopeWordIds) || !s.packGame.scopeWordIds.length || new Set(s.packGame.scopeWordIds).size !== s.packGame.scopeWordIds.length || s.packGame.scopeWordIds.some(id=>!d.words.some((w:Word)=>w.id===id&&w.packId===s.practicePackId)) || s.wordIds.some(id=>!s.packGame!.scopeWordIds.includes(id)) || !s.activities?.length || s.activities.some(a=>a.kind==='standard'||s.packGame!.selection!=='random'&&a.kind!==s.packGame!.selection||[...a.choices,...(a.targets??[]),...(a.cueWord?[a.cueWord]:[])].some(word=>!s.packGame!.scopeWordIds.includes(word.id))||a.material?.wordIds.some(id=>!s.packGame!.scopeWordIds.includes(id)))))) throw new AppError('备份词表游戏计划无效。');
   if (d.sessions.some((s:any) => s.endReason !== undefined && (!['reselect','restart','replaced'].includes(s.endReason) || !s.suspendedAt) || s.replacementSessionId !== undefined && (!['restart','replaced'].includes(s.endReason) || !d.sessions.some((other:any) => other.id === s.replacementSessionId && other.id !== s.id)) || s.lessonPlanId !== undefined && (typeof s.lessonPlanId !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(s.lessonPlanId) || !count(s.lessonPlanRevision) || s.lessonPlanRevision < 1 || !text(s.lessonTitle,80) || !count(s.lessonScopeCount,500) || s.lessonScopeCount < Math.max(1,s.wordIds.length) || !s.lessonWordVersions || typeof s.lessonWordVersions !== 'object' || Array.isArray(s.lessonWordVersions) || s.wordIds.some((id:string) => !count(s.lessonWordVersions[id]))))) throw new AppError('备份课堂轮次或结束记录无效。');
@@ -823,10 +858,12 @@ export function validateBackup(input: unknown): { data: StoredData; files: { pat
     if (!Array.isArray(s.tasks) || s.tasks.length !== s.wordIds.length || !s.completedSteps || typeof s.completedSteps !== 'object' || Array.isArray(s.completedSteps) || !count(s.taskLimit,100000) || !finite(s.estimatedMinutes)) return true;
     if (s.tasks.some((task:any,index:number) => !task || task.wordId !== s.wordIds[index] || !['new','review'].includes(task.mode) || !Array.isArray(task.steps) || !task.steps.length || task.steps.length > STEPS.length || new Set(task.steps).size !== task.steps.length || task.steps.some((step:any) => !STEPS.includes(step)))) return true;
     if (s.tasks.reduce((sum:number,task:any) => sum + task.steps.length,0) > s.taskLimit || Object.keys(s.completedSteps).some(id => !s.wordIds.includes(id))) return true;
+    if (s.activities !== undefined && (!Array.isArray(s.activities) || s.activities.some((activity:unknown)=>!activity || typeof activity!=='object'))) return true;
     let previousComplete = true;
     for (const task of s.tasks) {
       const done = Object.hasOwn(s.completedSteps,task.wordId) ? s.completedSteps[task.wordId] : [];
-      if (!Array.isArray(done) || done.length > task.steps.length || done.some((step:any,index:number) => step !== task.steps.filter((step:LearningStep)=>!studyStepCovered(s,task.wordId,step))[index]) || (!s.activities && !previousComplete && done.length)) return true;
+      const orderedSteps = orderedStudySteps(s,task).filter(step=>!studyStepCovered(s,task.wordId,step));
+      if (!Array.isArray(done) || done.length > task.steps.length || done.some((step:any,index:number) => step !== orderedSteps[index]) || (!s.activities && !previousComplete && done.length)) return true;
       const complete = done.length === task.steps.length;
       if (s.completedWordIds.includes(task.wordId) !== complete) return true;
       previousComplete = previousComplete && complete;
@@ -855,7 +892,7 @@ export function validateBackup(input: unknown): { data: StoredData; files: { pat
   if(d.dailyLearningChoice!==undefined&&!validDailyLearningChoice(d.dailyLearningChoice,d.words))throw new AppError('备份今日学习选择无效。');
   const assessmentData = validateAssessmentData(d, media);
   if (d.attempts.length > 1_000_000 || !unique(d.attempts) || d.attempts.some((a:any) => !wordIds.has(a.wordId) || !sessionIds.has(a.sessionId) || !SKILLS.includes(a.skill) || !['click','speech','keyboard'].includes(a.source) || typeof a.correct !== 'boolean' || typeof a.hinted !== 'boolean' || (a.practiceOnly !== undefined && typeof a.practiceOnly !== 'boolean') || (a.learningVersion !== undefined && !count(a.learningVersion)) || (a.activityId !== undefined && !text(a.activityId,120)) || (a.step !== undefined && (!STEPS.includes(a.step) || stepSkill(a.step) !== a.skill)) || !date(a.createdAt))) throw new AppError('备份答题记录无效。');
-  if(d.sessions.some((s:LearningSession)=>s.goalVersion!==undefined&&(s.goalVersion!==1||s.tasks?.some(t=>t.mode==='new'&&!['learn','recognize','listen','sound','read','recall'].every(step=>t.steps.includes(step as LearningStep))))))throw new AppError('备份认听读目标不完整。');
+  if(d.sessions.some((s:LearningSession)=>s.goalVersion!==undefined&&(s.goalVersion!==1||s.tasks?.some(t=>t.mode==='new'&&!['learn','recognize','listen','sound','read','recall'].every(step=>(t.steps.includes(step as LearningStep)||step==='recall'&&s.learningPolicy?.teachingSequence==='spaced-recall-v2'))))))throw new AppError('备份认听读目标不完整。');
   if(d.attempts.some((a:LearningAttempt)=>a.responseStatus!==undefined&&(!['skipped','unavailable'].includes(a.responseStatus)||!['listen','sound','spell'].includes(a.step??'')||a.correct||!a.practiceOnly)))throw new AppError('跳过或设备状态不能记为答对。');
   if(d.attempts.some((a:LearningAttempt)=>a.sessionPracticeOnly!==undefined&&(a.sessionPracticeOnly!==true||!a.practiceOnly||!d.sessions.some((session:LearningSession)=>session.id===a.sessionId&&session.practiceOnly))))throw new AppError('备份额外练习来源无效。');
   if(d.attempts.some((a:LearningAttempt)=>a.step==='recall'&&d.sessions.some((session:LearningSession)=>session.id===a.sessionId&&session.learningPolicy?.kind==='memory-loop')&&(a.correct||!a.practiceOnly||!a.oralStatus)))throw new AppError('回忆录音只能记练习，不能直接写正式成绩。');
@@ -876,11 +913,20 @@ export function validateBackup(input: unknown): { data: StoredData; files: { pat
   const cleanActivity=(activity:any)=>({...pick(activity,['id','wordId','step','kind','groupId','direction','routeStart','routeCells','letterGrid','material','spellingBoard']),word:pick(activity.word,['id','term','meaning','imageUrl','learningVersion']),choices:activity.choices.map((word:any)=>pick(word,['id','term','meaning','imageUrl','learningVersion'])),...(activity.targets?{targets:activity.targets.map((word:any)=>pick(word,['id','term','meaning','imageUrl','learningVersion']))}:{}),...(activity.cueWord?{cueWord:pick(activity.cueWord,['id','term','meaning','imageUrl','learningVersion'])}:{})});
   const cleanUpgrade=(upgrade:any):unknown=>({...pick(upgrade,['fromVersion','toVersion','at','checkpointId']),previousActivities:upgrade.previousActivities.map(cleanActivity),...(upgrade.previousUpgrade?{previousUpgrade:cleanUpgrade(upgrade.previousUpgrade)}:{})});
   const clean = { version: 1, ...(d.learningTaskPolicy===undefined?{}:{learningTaskPolicy:d.learningTaskPolicy}), ...(d.dailyLearningChoice===undefined?{}:{dailyLearningChoice:structuredClone(d.dailyLearningChoice)}), ...(d.lessonPlan === undefined ? {} : { lessonPlan: structuredClone(d.lessonPlan) }), ...assessmentData, ...{practiceRecordings:(d.practiceRecordings??[]).map((r:PracticeRecording)=>({...pick(r as unknown as Record<string,unknown>,['id','sessionId','activityId','kind','step','mode','round','createdAt','seconds','bytes','sha256','status']),word:pick(r.word as unknown as Record<string,unknown>,['id','term','meaning','imageUrl','learningVersion'])}))}, profile: pick(d.profile,['nickname','interests','interestVersion','onboardingCompleted']), settings:pick(d.settings,[...Object.keys(defaults),'familyGamesEnabled','contextGamesEnabled','learningStrategy','feedbackSoundsEnabled']),
-    packs:d.packs.map((p:any)=>pick(p,['id','title','enabled','createdAt','isSample','confirmedAt','deletedAt'])), words:d.words.map((w:any)=>pick(w,['id','packId','term','meaning','partOfSpeech','pictureHint','usageNote','imageTheme','imageUrl','assetStatus','imageSource','error','learningResetAt','learningVersion','gameMaterials','deletedAt'])),
+    packs:d.packs.map((p:any)=>pick(p,['id','title','enabled','createdAt','isSample','confirmedAt','deletedAt'])), words:d.words.map((w:any)=>pick(w,['id','packId','term','meaning','partOfSpeech','pictureHint','usageNote','imageTheme','imageUrl','assetStatus','imageSource','error','learningResetAt','learningVersion','gameMaterials','pictureTest','deletedAt'])),
     progress:d.progress.map((p:any)=>pick(p,['wordId','skill','stage','dueAt','successes','attempts'])), attempts:d.attempts.map((a:any)=>pick(a,['id','wordId','sessionId','skill','step','learningVersion','correct','hinted','practiceOnly','source','createdAt','activityId','oralStatus','sessionPracticeOnly','responseStatus'])),
     sessions:d.sessions.map((s:any)=>({...pick(s,['id','studyPlan','reviewCompletionTimes','reviewSupport','pauseState','guidance','wordIds','completedWordIds','startedAt','completedAt','suspendedAt','rewardGranted','taskLimit','estimatedMinutes','gameSeed','mode','practiceOnly','requestId','lastResumedAt','goalVersion','learningPolicy','acknowledgedCheckpoints','endReason','replacementSessionId','practicePackId','practicePackTitle','packGame','entrySource','lessonPlanId','lessonPlanRevision','lessonTitle','lessonScopeCount','lessonWordVersions']),...(s.experienceUpgrade===undefined?{}:{experienceUpgrade:cleanUpgrade(s.experienceUpgrade)}),...(s.exposures === undefined ? {} : {exposures:s.exposures.map((entry:any)=>pick(entry,['wordId','learningVersion','introducedAt']))}),...(s.tasks === undefined ? {} : {tasks:s.tasks.map((task:any)=>pick(task,['wordId','mode','steps'])),completedSteps:Object.fromEntries(Object.entries(s.completedSteps).map(([id,steps])=>[id,steps]))}),...(s.activities === undefined ? {} : {activities:s.activities.map((activity:any)=>({...pick(activity,['id','wordId','step','kind','groupId','direction','routeStart','routeCells','letterGrid','material','spellingBoard']),word:pick(activity.word,['id','term','meaning','imageUrl','learningVersion']),choices:activity.choices.map((word:any)=>pick(word,['id','term','meaning','imageUrl','learningVersion'])),...(activity.targets ? {targets:activity.targets.map((word:any)=>pick(word,['id','term','meaning','imageUrl','learningVersion']))} : {}),...(activity.cueWord ? {cueWord:pick(activity.cueWord,['id','term','meaning','imageUrl','learningVersion'])} : {})})),activityStates:Object.fromEntries(Object.entries(s.activityStates).map(([id,state])=>[id,pick(state as Record<string,unknown>,activityStateKeys)]))})})), stickers:d.stickers,
     jobs:d.jobs.map((j:any)=>pick(j,['id','wordId','status','error','imageUrl','createdAt'])), charges:d.charges.map((c:any)=>pick(c,['id','month','reserved','actual','kind','units'])) } as unknown as StoredData;
   if (d.lastCompletedLearningSessionId !== undefined) clean.lastCompletedLearningSessionId = d.lastCompletedLearningSessionId;
+  if(d.illustrationApprovals!==undefined){
+    const rows=d.illustrationApprovals;
+    if(!Array.isArray(rows)||rows.length>20000||rows.some((row:any)=>!row||!wordIds.has(row.wordId)||!count(row.learningVersion)||
+      !date(row.approvedAt)||!['word','sentence'].includes(row.kind)||typeof row.sha256!=='string'||!/^[0-9a-f]{64}$/.test(row.sha256)||
+      typeof row.sourceUrl!=='string'||(row.kind==='word'?!media(row.sourceUrl):!/^\/assets\/sentence-scenes\/[a-z-]+\.png$/.test(row.sourceUrl))))
+      throw new AppError('备份配图版本无效。');
+    clean.illustrationApprovals=rows.map(({wordId,learningVersion,kind,sourceUrl,sha256,approvedAt}:IllustrationApproval)=>
+      ({wordId,learningVersion,kind,sourceUrl,sha256,approvedAt}));
+  }
   if (d.activeLearningSessionId !== undefined) clean.activeLearningSessionId = d.activeLearningSessionId;
   if (d.badgeAwards !== undefined) clean.badgeAwards = d.badgeAwards.map((award:any) => pick(award, ['badgeId', 'recordedAt', 'value', 'source'])) as BadgeAward[];
   if(d.studyReceipts!==undefined){

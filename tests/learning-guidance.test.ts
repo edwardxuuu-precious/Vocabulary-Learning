@@ -72,3 +72,21 @@ test('task help keeps persisted guide keys compatible while spelling and repair 
   assert.equal(validGuidance(saved),true);assert.equal(needsAutomaticRuleGuide(saved,spell),false);
   for(const guide of [ruleGuide(spell),ruleGuide(repair)])for(const value of [word.term,word.meaning,word.imageUrl])assert.ok(!JSON.stringify(guide).includes(value));
 });
+
+test('playroom help follows the real controls without changing stored guidance keys',()=>{
+  const get=(kind:typeof gameRegistry[number]['kind'])=>{
+    const {step}=gameRegistry.find(g=>g.kind===kind)!;
+    return ruleGuide({kind,step} as LearningActivity)!;
+  };
+  for(const kind of ['mimic','quiz','draw','quantity','letter-path'] as const){
+    const g=get(kind);
+    assert.doesNotMatch(g.steps.join(''),/录音|麦克风/);
+    assert.ok(g.icons&&!g.icons.includes('mic'));
+  }
+  assert.equal(get('mimic').key,'oral');
+  assert.equal(get('portal').demo,'oral');
+  assert.match(get('listen-first').steps[1],/听完会出现/);
+  assert.match(get('quantity').steps[1],/点几下/);
+  assert.match(get('story').steps[2],/先运行/);
+  assert.match(get('gate').steps[1],/不是它/);
+});

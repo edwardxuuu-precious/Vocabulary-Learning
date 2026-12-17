@@ -1,4 +1,8 @@
+import {spokenText} from './teaching-audio.ts';
 import {studyRuntimeState} from './study-execution.ts';
+import {approveIllustrations,illustrationReview} from './illustration-review.ts';
+import {animationWatch} from './animation-watch.ts';
+import {companionUnlockSummary} from '../shared/companion-unlocks.ts';
 import {sentenceLesson} from '../shared/sentence-study.ts';
 import { BusinessObservations } from './business-observations.ts';
 import { entryRecommendation } from '../shared/entry-recommendation.ts';
@@ -27,13 +31,14 @@ import { validateChatReply, validateChatRequest } from './chat-policy.ts';
 import type { ChatStreamEvent, IllustrationJob, IntegrationStatus, VoiceTone, Word } from '../shared/contracts.ts';
 import { CHAT_ENABLED } from '../shared/features.ts';
 import { createPackAudioManager } from './pack-audio.ts';
-import { createPackImageManager } from './pack-images.ts';
+import { createPackImageManager, localImageAvailable } from './pack-images.ts';
 import { createImportPreparation } from './import-preparation.ts';
 import { isEnrichedRow } from '../shared/vocabulary.ts';
 import { visualTheme } from '../shared/visual-theme.ts';
 import { ParentGate } from './parent-gate.ts';
 import { AssessmentGrants } from './assessment-grants.ts';
 import { createChallengeManager, type ChallengeServices } from './challenges.ts';
+import { localAssessmentRuntime } from './integrations/assessment-local.ts';
 import type { GamePlanOptions } from '../shared/game-registry.ts';
 import { createPracticeRecordings } from './practice-recordings.ts';
 import { allowedTestRoute, createTestMode } from './test-mode.ts';
@@ -48,11 +53,13 @@ const unavailable: IntegrationStatus = {
 type Providers = typeof providers;
 interface ImageSnapshot { term:string; meaning:string; partOfSpeech?:Word['partOfSpeech']; pictureHint?:string; assetStatus:Word['assetStatus']; interests:string[]; interestVersion:number }
 type AppDialogue=Omit<ReturnType<typeof createDialogueProvider>,'prepare'|'prepareTurn'|'cancelPreparation'>&{prepare?:(conversationId?:string)=>Promise<unknown>;prepareTurn?:(conversationId?:string)=>Promise<void>;cancelPreparation?:()=>Promise<void>};
-export interface AppOptions { studyExecution?:boolean; observationAudience?:import('../shared/contracts.ts').ObservationAudience; rootDir?: string; dataDir?: string; integrations?: Partial<Providers>; dialogue?: AppDialogue; clock?: () => Date; diagnostics?: boolean; chatEnabled?: boolean; learningGames?: GamePlanOptions; challengeServices?: ChallengeServices }
+export interface AppOptions { studyExecution?:boolean; observationAudience?:import('../shared/contracts.ts').ObservationAudience; rootDir?: string; clientDir?: string; dataDir?: string; integrations?: Partial<Providers>; dialogue?: AppDialogue; clock?: () => Date; diagnostics?: boolean; chatEnabled?: boolean; learningGames?: GamePlanOptions; challengeServices?: ChallengeServices }
+
 
 export function createApp(options: AppOptions = {}) {
   const studyEnabled=options.studyExecution??process.env.STUDY_EXECUTION_ENABLED!=='false';
   const rootDir = options.rootDir ?? projectRoot;
+  const dist = path.resolve(options.clientDir ?? path.join(rootDir, 'dist'));
   const dataDir = path.resolve(options.dataDir ?? process.env.PLAYROOM_DATA_DIR ?? path.join(rootDir, 'data'));
   const store = new Store(dataDir, options.clock);
   if(studyEnabled)store.enableSingleLearningTask();
@@ -94,14 +101,12 @@ export function createApp(options: AppOptions = {}) {
   }
   const packAudio = createPackAudioManager({ store, integration, dataDir, toMediaUrl });
   const packGames = createPackGameAudio({store,integration,dataDir,imageAvailable:availableImage});
-  const challenges = createChallengeManager({ store, dataDir, imageAvailable: availableImage, services: options.challengeServices });
+  const localRuntime=options.dataDir===undefined?localAssessmentRuntime():undefined;
+  const challenges = createChallengeManager({ store, dataDir, imageAvailable: availableImage, services: options.challengeServices,
+    localRuntime });
   const imports = createImportPreparation({ dataDir, enrich: integration.enrichVocabulary });
   function availableImage(url: string) {
-    try {
-      if (url.startsWith('/assets/')) { const absolute = path.resolve(rootDir, 'public', '.' + decodeURIComponent(url)); return absolute.startsWith(path.join(rootDir, 'public', 'assets') + path.sep) && existsSync(absolute); }
-      if (url.startsWith('/media/')) { const relative = decodeURIComponent(url.slice(7)); return safeRelative(relative) && existsSync(path.join(dataDir, relative)); }
-    } catch { return false; }
-    return false;
+    return localImageAvailable(rootDir,dataDir,url);
   }
   function restoreImageStatus(word:Word, snapshot:ImageSnapshot, fallback:Word['assetStatus']) {
     if (word.term !== snapshot.term || word.meaning !== snapshot.meaning || word.partOfSpeech !== snapshot.partOfSpeech || word.pictureHint !== snapshot.pictureHint || word.assetStatus === 'draft') { word.assetStatus = 'draft'; return; }
@@ -124,7 +129,7 @@ export function createApp(options: AppOptions = {}) {
         if (!current || current.status === 'cancelled' || !currentWord) return;
         current.status = 'review'; current.imageUrl = imageUrl;
         if (currentWord.term !== snapshot.term || currentWord.meaning !== snapshot.meaning || currentWord.partOfSpeech !== snapshot.partOfSpeech || currentWord.pictureHint !== snapshot.pictureHint || currentWord.assetStatus !== 'generating' || data.profile.interestVersion !== snapshot.interestVersion) { current.status = 'error'; current.error = '生成期间单词、素材状态或兴趣有变动，请按新内容重新生成。'; restoreImageStatus(currentWord,snapshot,'error'); return; }
-        currentWord.imageUrl = imageUrl; currentWord.imageSource = 'codex'; currentWord.imageTheme = visualTheme.id; currentWord.assetStatus = 'review'; delete currentWord.error;
+        currentWord.imageUrl = imageUrl; currentWord.imageSource = 'codex'; currentWord.imageTheme = visualTheme.wordArtId; currentWord.assetStatus = 'review'; delete currentWord.error;
       });
     } catch (error) {
       if (closed) return;
@@ -186,7 +191,7 @@ export function createApp(options: AppOptions = {}) {
     },
     cancelWord:(id:string)=>{batchImageControllers.get(id)?.abort();for(const job of store.read().jobs.filter(job=>job.wordId===id&&['queued','running'].includes(job.status)))cancelImageJob(job.id);},
   });
-  const testMode = createTestMode(store, availableImage, options.challengeServices);
+  const testMode = createTestMode(store, availableImage, options.challengeServices,localRuntime);
   const observations=new WeakMap<Store,BusinessObservations>();
   const formal = { store, assessmentGrants, practiceRecordings, challenges };
   const server = http.createServer(async (req, res) => {
@@ -220,6 +225,14 @@ export function createApp(options: AppOptions = {}) {
       }
       const store = context?.store ?? formal.store;
       const assessmentGrants = context?.grants ?? formal.assessmentGrants;
+      if(!testing&&route==='/api/illustration-review'){
+        assessmentGrants.require(req.headers.authorization);
+        if(req.method==='GET')return json(res,illustrationReview(store.read(),rootDir,dataDir));
+        if(req.method==='POST'){
+          const body=await readJson(req,65536);
+          return json(res,store.mutate(data=>approveIllustrations(data,rootDir,dataDir,body,store.clock())));
+        }
+      }
       const practiceRecordings = context?.recordings ?? formal.practiceRecordings;
       const challenges = context?.challenges ?? formal.challenges;
       const readiness=async()=>{
@@ -230,13 +243,35 @@ export function createApp(options: AppOptions = {}) {
         const current=store.read(),packs=new Set(current.packs.filter(pack=>pack.enabled&&!pack.isSample&&!pack.deletedAt).map(pack=>pack.id));
         return rows.flatMap(row=>row&&current.words.some(word=>word.id===row.id&&packs.has(word.packId)&&JSON.stringify(word)===row.snapshot)?[row.id]:[]);
       };
-      const state = async () => {const learningReadyWordIds=await readiness(),integrations=await serviceStatus(),mode=testing?'test' as const:'child' as const;return { ...store.state(integrations), learningReadyWordIds, learningMode:mode,study:studyEnabled?studyRuntimeState(store.read(),learningReadyWordIds,store.clock(),mode):undefined };};
+      const state = async (waitForServices=true) => {
+        const checking=serviceStatus();
+        const learningReadyWordIds=await readiness();
+        const integrations=waitForServices?await checking:status;
+        const mode=testing?'test' as const:'child' as const;
+        return {...store.state(integrations),learningReadyWordIds,learningMode:mode,
+          study:studyEnabled?studyRuntimeState(store.read(),learningReadyWordIds,store.clock(),mode):undefined};
+      };
+      const exerciseState = () => url.searchParams.get('view')==='play'
+        ? {...store.state(status,'play'),learningMode:testing?'test' as const:'child' as const}
+        : state();
       if(route.startsWith('/api/study')&&!studyEnabled)throw new AppError('学习入口已切回兼容执行，现有记录仍保留。','STUDY_DISABLED',409);
       if(route==='/api/study'&&req.method==='GET')return json(res,(await state()).study);
       if(route==='/api/study/save'&&req.method==='POST'){
         const target=store.saveStudyPosition(await readJson(req,4096),testing?'test':'child');return json(res,{target,state:await state()});
       }
       if(route==='/api/screen-time'&&req.method==='GET')return json(res,store.screenTime.view());
+      if(route==='/api/animation/watch'&&req.method==='POST'){
+        const body=await readJson(req,1024);
+        if(!body||Object.keys(body).some(key=>!['clientId','companionId','action'].includes(key))||typeof body.clientId!=='string'
+          ||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.clientId)
+          ||(body.action!=='start'&&body.action!=='renew'&&body.action!=='stop')||typeof body.companionId!=='string')throw new AppError('动画请求无效。');
+        if(body.action!=='stop'){
+          if(store.screenTime.view().breakUntil)throw new AppError('现在是眼睛休息时间。','SCREEN_REST_REQUIRED',423);
+          const rewards=companionUnlockSummary(store.read().companionRewards);
+          if(!rewards.animationUnlockedIds.some(id=>id===body.companionId))throw new AppError('这位伙伴的动画还没有解锁。','ANIMATION_LOCKED',403);
+        }
+        return json(res,animationWatch(store.db,store.clock(),body.clientId,body.action));
+      }
       if(route==='/api/screen-time'&&req.method==='POST'){
         const body=await readJson(req,1024);
         if(Object.keys(body).some(key=>!['clientId','active'].includes(key))||typeof body.clientId!=='string'||!/^[a-zA-Z0-9-]{8,80}$/.test(body.clientId)||typeof body.active!=='boolean')throw new AppError('用屏状态无效。');
@@ -246,7 +281,7 @@ export function createApp(options: AppOptions = {}) {
         assessmentGrants.require(req.headers.authorization);return json(res,store.screenTime.unlock());
       }
       const childAction=req.method==='POST'&&['/api/study/start','/api/sentence-study','/api/session/start','/api/session/activity','/api/session/assessment-practice','/api/session/review-support','/api/attempts','/api/assessments','/api/speech/tts','/api/speech/tts/stream'].includes(route)
-        ||req.method==='POST'&&/^\/api\/assessments\/[^/]+\/(responses|actions)$/.test(route)
+        ||req.method==='POST'&&/^\/api\/assessments\/[^/]+\/(responses|actions|retry-questions)$/.test(route)
         ||req.method==='PATCH'&&route==='/api/session';
       if(childAction&&store.screenTime.view().breakUntil){
         if(req.headers.authorization)assessmentGrants.require(req.headers.authorization);
@@ -276,23 +311,24 @@ export function createApp(options: AppOptions = {}) {
         const body = await readJson(req, 1024);
         const changed = parentGate.change(body.currentPin, body.pin); assessmentGrants.clear(); return json(res, changed);
       }
-      const assessmentMatch = route.match(/^\/api\/assessments\/([^/]+)(?:\/(actions|responses|recordings|submit|review|retry|audio))?$/);
+      const assessmentMatch = route.match(/^\/api\/assessments\/([^/]+)(?:\/(actions|responses|recordings|prepare-recognition|submit|review|retry|retry-questions|audio|listening|recognition|live-feedback|result-audio))?$/);
       if (route === '/api/assessments' || assessmentMatch) {
         if (req.method === 'POST' && route === '/api/assessments') {
           const body = await readJson(req, 4096);
-          if (body.workflow === 'parent') { assessmentGrants.require(req.headers.authorization); delete body.workflow; return json(res, store.createAssessment(body)); }
-          return json(res, store.createAssessment({ ...body, workflow: 'recorded' }));
+          if (body.workflow === 'parent') assessmentGrants.require(req.headers.authorization);
+          return json(res,store.createSystemAssessment(body));
         }
         const id = assessmentMatch ? decodeURIComponent(assessmentMatch[1]) : '';
         const session = store.read().assessments?.find(session => session.id === id);
         if (!session) throw new AppError('找不到这轮测试。', 'NOT_FOUND', 404);
         const operation = assessmentMatch?.[2];
-        if (session.workflow !== 'recorded' || ['review', 'retry', 'audio'].includes(operation ?? '')) assessmentGrants.require(req.headers.authorization);
+        if (session.workflow !== 'recorded' || ['review','audio','listening'].includes(operation??'') || operation==='retry'&&!session.oralScoring) assessmentGrants.require(req.headers.authorization);
         if (req.method === 'GET' && assessmentMatch && !assessmentMatch[2]) {
           return json(res, session);
         }
         if (req.method === 'POST' && operation === 'actions') return json(res, store.assessmentAction(id, await readJson(req, 4096), availableImage));
         if (req.method === 'POST' && operation === 'responses') return json(res, challenges.respond(id, await readJson(req, 4096)));
+        if(req.method==='POST'&&operation==='prepare-recognition'){challenges.prepareRecognition(session);return json(res,{ok:true});}
         if (req.method === 'POST' && operation === 'recordings') {
           if (req.headers['content-type'] !== 'audio/wav') throw new AppError('录音必须是 WAV。');
           const version = Number(url.searchParams.get('version'));
@@ -304,11 +340,35 @@ export function createApp(options: AppOptions = {}) {
         if (req.method === 'POST' && operation === 'submit') return json(res, challenges.submit(id));
         if (req.method === 'POST' && operation === 'review') return json(res, challenges.review(id, await readJson(req, 12000)));
         if (req.method === 'POST' && operation === 'retry') return json(res, challenges.retry(id));
-        if (req.method === 'GET' && operation === 'audio') { const audio = challenges.audio(id, url.searchParams.get('itemId') ?? ''); res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': audio.length }); res.end(audio); return; }
+        if (req.method === 'POST' && operation === 'retry-questions') {
+          const body=await readJson(req,1024);
+          if(Object.keys(body).some(key=>key!=='scope')||body.scope!==undefined&&body.scope!=='meaning')throw new AppError('补答范围无效。');
+          return json(res,challenges.retryQuestions(id,body.scope==='meaning'));
+        }
+        if(operation==='listening'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');return json(res,challenges.listening(id));}
+        if(operation==='listening'&&req.method==='POST'){res.setHeader('Cache-Control','no-store');return json(res,challenges.saveListening(id,await readJson(req,2048)));}
+        if(operation==='live-feedback'&&req.method==='GET'){res.setHeader('Cache-Control','no-store');return json(res,challenges.liveFeedback(session));}
+        if(operation==='recognition'&&req.method==='GET'){
+          res.setHeader('Cache-Control','no-store');
+          // Older open results pages only know the general "confirmed" reason.
+          return json(res,challenges.recognition(id).map(row=>['near-pronunciation','same-pronunciation','are-in-context','single-clear-match'].includes(row.reason)
+            ? {...row,reason:'confirmed',detailReason:row.reason} : row));
+        }
+        if (req.method === 'GET' && (operation === 'audio' || operation === 'result-audio')) {
+          if(operation==='result-audio'&&((origin&&!allowed.has(origin))||req.headers['sec-fetch-site']==='cross-site')){
+            throw new AppError('请求来源不被允许。','ORIGIN_FORBIDDEN',403);
+          }
+          const itemId=url.searchParams.get('itemId')??'';
+          const audio=operation==='result-audio'?challenges.resultAudio(session,itemId):challenges.audio(id,itemId);
+          res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':audio.length,'Cache-Control':'no-store'});
+          res.end(audio);
+          return;
+        }
         throw new AppError('不支持该测试操作。', 'METHOD_NOT_ALLOWED', 405);
       }
       if(req.method==='POST'&&route==='/api/sentence-study'){const body=await readJson(req,4096);if(body.action==='demonstrate'&&body.source==='audio'){const word=store.read().words.find(w=>w.id===body.wordId);const lesson=word&&sentenceLesson(word);if(!lesson||!await integration.getCachedSpeech({text:lesson.full,locale:'en-US',tone:'clear',dataDir}))throw new AppError('短句发音尚未准备好，请大人带着读。','AUDIO_CACHE_MISSING',409);}return json(res,store.sentenceStudy(body));}
-      if (req.method === 'GET' && route === '/api/state') return json(res, await state());
+      if (req.method === 'GET' && route === '/api/state') return json(res, url.searchParams.get('view')==='learning' ? await state(false) : await exerciseState());
+      if (req.method === 'GET' && route === '/api/integrations/status') return json(res,await serviceStatus());
       if (req.method === 'POST' && route === '/api/lesson-plan') {
         assessmentGrants.require(req.headers.authorization);
         store.saveLessonPlan(await readJson(req, 100000), availableImage); return json(res, await state());
@@ -399,7 +459,10 @@ export function createApp(options: AppOptions = {}) {
         const cancelTts = () => { if (!res.writableEnded) ttsController.abort(); };
         res.on('close', cancelTts);
         try{
-          const ttsInput = { text: body.text, locale: body.locale as 'zh-CN' | 'en-US', rate: body.rate as number | undefined, tone: body.tone as VoiceTone | undefined, dataDir,signal:ttsController.signal, freeOnly: body.locale === 'zh-CN' };
+          const teachingWord=body.locale==='en-US'&&(body.teachingWord===true||
+            body.cacheOnly===true&&store.read().words.some(word=>!word.deletedAt&&word.term===body.text));
+          const ttsInput = { text: body.text, locale: body.locale as 'zh-CN' | 'en-US', rate: body.rate as number | undefined, tone: body.tone as VoiceTone | undefined, dataDir,signal:ttsController.signal,freeOnly:body.locale==='zh-CN'||teachingWord,teachingWord };
+          const units=spokenText(ttsInput.text,ttsInput).length;
           const nova = integration.ttsStatus(ttsInput).provider === 'nova';
           const cached = await integration.getCachedSpeech(ttsInput);
           if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);
@@ -410,15 +473,16 @@ export function createApp(options: AppOptions = {}) {
             await pipeline(createReadStream(cached),res,{signal:ttsController.signal});return;
           }
           if (nova) throw new AppError('这段 Nova 发音还没准备好，可以请家长备课后再听。', 'NOVA_AUDIO_PENDING', 409);
+          if(teachingWord&&body.cacheOnly===true)throw new AppError('这个词的教学示范音还没准备好。','AUDIO_CACHE_MISSING',409);
           if (body.cacheOnly === true) throw new AppError('这个单词的缓存发音暂不可用，可以跳过后继续。', 'AUDIO_CACHE_MISSING', 409);
           const services = await serviceStatus(), output = services.tts ?? services.speech;
-          const selectedTts = output.provider === 'nova' ? integration.ttsStatus(ttsInput) : output;
+          const selectedTts = teachingWord || output.provider === 'nova' ? integration.ttsStatus(ttsInput) : output;
           const configured = selectedTts.configured;
           if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);
           if(streamed){
             if(!configured)throw new AppError('云端朗读尚未配置完整，可以使用本机朗读。','SPEECH_STREAM_UNAVAILABLE',503);
             let charge:string|undefined;
-            const audio=await integration.streamSpeech({...ttsInput,beforeRequest:()=>{if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);charge=store.reserve('tts',integration.estimateTtsCost(body.text as string),(body.text as string).length);}});
+            const audio=await integration.streamSpeech({...ttsInput,beforeRequest:()=>{if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);charge=store.reserve('tts',integration.estimateTtsCost(ttsInput.text,ttsInput),units);}});
             try{
               if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);
               if(audio.contentType!=='audio/mpeg')throw new AppError('语音流格式无效。','SPEECH_INVALID_RESPONSE',502);
@@ -426,16 +490,16 @@ export function createApp(options: AppOptions = {}) {
               res.flushHeaders();
               await pipeline(Readable.from(audio.stream),res,{signal:ttsController.signal,end:false});
               const result=await audio.completed;
-              if(charge&&!closed)store.settle(charge,result.costCny,body.text.length);
+              if(charge&&!closed)store.settle(charge,result.costCny,units);
               res.end();return;
             }catch(error){audio.cancel();if(res.headersSent)res.destroy();throw error;}
           }
           // ElevenLabs arbitrates stream and file callers in one in-flight map. Reserve only for its actual request owner.
           let charge:string|undefined;
-          const reserve=()=>{if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);charge=store.reserve('tts',configured?integration.estimateTtsCost(body.text as string):0,configured?(body.text as string).length:0);};
+          const reserve=()=>{if(ttsController.signal.aborted||closed)throw new AppError('朗读已停止。','CANCELLED',409);charge=store.reserve('tts',configured?integration.estimateTtsCost(ttsInput.text,ttsInput):0,configured?units:0);};
           if(selectedTts.provider!=='elevenlabs')reserve();
           const result = await integration.synthesizeSpeech({...ttsInput,...(selectedTts.provider==='elevenlabs'?{beforeRequest:reserve}:{})});
-          if(charge&&!closed)store.settle(charge, result.costCny, result.mode === 'local' ? 0 : body.text.length);
+          if(charge&&!closed)store.settle(charge, result.costCny, result.mode === 'local' ? 0 : units);
           return json(res, { audioUrl: result.filePath ? toMediaUrl(result.filePath) : undefined, mode: result.mode, cached: result.cached, message: result.message });
         }finally{res.off('close',cancelTts);ttsControllers.delete(ttsController);}
       }
@@ -454,7 +518,7 @@ export function createApp(options: AppOptions = {}) {
         const body = await readJson(req);
         if (body.requireEnriched === true && (!Array.isArray(body.rows) || !body.rows.length || body.rows.some(row => !row || typeof row.meaning !== 'string' || !isEnrichedRow(row)))) throw new AppError('请先补全并确认每个词的中文、词性和配图思路。', 'VOCABULARY_INCOMPLETE');
         if (body.imageTheme !== undefined && body.imageTheme !== visualTheme.id) throw new AppError('图片主题已经更新，请刷新后重新确认。', 'IMAGE_THEME_CHANGED', 409);
-        const pack = store.createPack(body.title, body.rows, body.imageTheme);
+        const pack = store.createPack(body.title, body.rows, visualTheme.wordArtId);
         // Confirmation saves the pack even if preparation cannot start. GET audio exposes actual cache readiness.
         try { await packAudio.start(pack.id); } catch { /* Another pack or unavailable service never rolls back confirmed rows. */ }
         packImages.start(pack.id);
@@ -577,30 +641,37 @@ export function createApp(options: AppOptions = {}) {
         if(input.entry&&JSON.stringify([data.words,data.packs,data.lessonPlan])!==JSON.stringify([store.read().words,store.read().packs,store.read().lessonPlan]))throw new AppError('词语或安排刚刚变化，请刷新后再开始。','RECOMMENDATION_CHANGED',409);
         return json(res,store.startSession('random',{...options.learningGames,readyMaterialKeys},input, (input.entry==='learn'||input.entry==='review')&&(input.mode===undefined||input.mode==='recommended')?readyWordIds:undefined));
       }
-      if (req.method === 'POST' && route === '/api/session/review-support') { store.reviewSupportEvent(await readJson(req,4096)); return json(res, await state()); }
+      if (req.method === 'POST' && route === '/api/session/review-support') { store.reviewSupportEvent(await readJson(req,4096)); return json(res, await exerciseState()); }
       if(req.method==='POST'&&route==='/api/session/daily-choice'){store.saveDailyLearningChoice(await readJson(req,50000),await readiness());return json(res,await state());}
       if (req.method === 'POST' && route === '/api/session/save-position') { store.saveLearningPosition(await readJson(req,4096)); return json(res, await state()); }
-      if (req.method === 'POST' && route === '/api/session/activity') { store.activityEvent(await readJson(req)); return json(res, await state()); }
-      if (req.method === 'POST' && route === '/api/session/assessment-practice') { store.assessmentPractice(await readJson(req, 4096)); return json(res, await state()); }
+      if (req.method === 'POST' && route === '/api/session/activity') { store.activityEvent(await readJson(req)); return json(res, await exerciseState()); }
+      if (req.method === 'POST' && route === '/api/session/assessment-practice') { store.assessmentPractice(await readJson(req, 4096)); return json(res, await exerciseState()); }
       if (req.method === 'POST' && route === '/api/attempts') { const attempt = store.attempt(await readJson(req)); return json(res, attempt); }
-      if (req.method === 'PATCH' && route === '/api/session') { store.updateSession(await readJson(req)); return json(res, await state()); }
-      if (req.method === 'POST' && route === '/api/restore') { if (controllers.size || chatController || liveVoice.busy() || packAudio.busy() || packGames.busy() || packImages.busy() || challenges.busy()) throw new AppError('请先取消正在进行的任务，再恢复备份。'); store.restoreBackup(await readJson(req, 60_000_000)); assessmentGrants.clear(); await dialogue.reset(); return json(res, await state()); }
+      if (req.method === 'PATCH' && route === '/api/session') { store.updateSession(await readJson(req)); return json(res, await exerciseState()); }
+      if (req.method === 'POST' && route === '/api/restore') { if (controllers.size || chatController || liveVoice.busy() || packAudio.busy() || packGames.busy() || packImages.busy() || challenges.busy()) throw new AppError('请先取消正在进行的任务，再恢复备份。'); store.restoreBackup(await readJson(req, 60_000_000)); assessmentGrants.clear(); challenges.kick(); await dialogue.reset(); return json(res, await state()); }
       if (route.startsWith('/api/')) throw new AppError('没有这个接口。', 'NOT_FOUND', 404);
       if (!['GET','HEAD'].includes(req.method ?? '')) throw new AppError('不支持该操作。', 'METHOD_NOT_ALLOWED', 405);
       const decoded = decodeURIComponent(route);
+      if((decoded.startsWith('/media/images/')&&!decoded.startsWith('/media/images/transformers-lead-v1/'))||decoded.startsWith('/assets/sentence-scenes/')){
+        res.setHeader('Cache-Control','no-store');
+        const version=store.illustrationFor(decoded);
+        if(version&&existsSync(path.join(dataDir,version.slice(7)))){
+          res.writeHead(302,{Location:version});res.end();return;
+        }
+      }
       if (decoded.startsWith('/media/')) {
         const relative = decoded.slice(7); if (!safeRelative(relative)) throw new AppError('素材路径无效。', 'NOT_FOUND', 404);
         return serveFile(req, res, path.join(dataDir, relative), dataDir);
       }
       if (decoded.startsWith('/assets/')) {
-        for (const base of [path.join(rootDir, 'public'), path.join(rootDir, 'dist')]) {
+        for (const base of [path.join(rootDir, 'public'), dist]) {
           const candidate = path.resolve(base, '.' + decoded);
           if (!candidate.startsWith(base + path.sep)) throw new AppError('素材路径无效。', 'NOT_FOUND', 404);
           if (existsSync(candidate) && statSync(candidate).isFile()) return serveFile(req, res, candidate, base);
         }
         throw new AppError('素材不存在。', 'NOT_FOUND', 404);
       }
-      const dist = path.join(rootDir, 'dist'), requested = path.resolve(dist, '.' + decoded);
+      const requested = path.resolve(dist, '.' + decoded);
       if (!requested.startsWith(dist + path.sep) && requested !== dist) throw new AppError('路径无效。', 'NOT_FOUND', 404);
       if (existsSync(requested) && statSync(requested).isFile()) return serveFile(req, res, requested, dist);
       if (existsSync(path.join(dist, 'index.html'))) return serveFile(req, res, path.join(dist, 'index.html'), dist);
@@ -651,7 +722,7 @@ export function validateWav(audio: Buffer): number {
 const mime: Record<string,string> = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.ico':'image/x-icon','.json':'application/json','.woff2':'font/woff2' };
 function serveFile(req: http.IncomingMessage, res: http.ServerResponse, absolute: string, base: string) {
   if (!existsSync(absolute) || !statSync(absolute).isFile() || !realpathSync(absolute).startsWith(realpathSync(base) + path.sep)) throw new AppError('素材不存在。', 'NOT_FOUND', 404);
-  res.writeHead(200, { 'Content-Type': mime[path.extname(absolute).toLowerCase()] ?? 'application/octet-stream', 'Content-Length': statSync(absolute).size, 'Cache-Control': path.extname(absolute) === '.html' ? 'no-cache' : 'public, max-age=3600' });
+  res.writeHead(200, { 'Content-Type': mime[path.extname(absolute).toLowerCase()] ?? 'application/octet-stream', 'Content-Length': statSync(absolute).size, 'Cache-Control': res.getHeader('Cache-Control')??(path.extname(absolute) === '.html' ? 'no-cache' : 'public, max-age=3600') });
   if (req.method === 'HEAD') res.end(); else createReadStream(absolute).pipe(res);
 }
 

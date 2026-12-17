@@ -13,6 +13,9 @@ export interface IntroductionRuntime {
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 export const meaningNarration = (meaning: string) => `意思是，${meaning.replace(/[。！？!?]+$/u, '')}。`;
+export function learningWordAudio(term:string):SpeechSegment {
+  return {text:term,locale:'en-US',tone:'clear',teachingWord:true,cacheOnly:true,allowLocalFallback:false};
+}
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
   const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', finish); resolve(); };
   const timer = setTimeout(finish, ms);
@@ -32,18 +35,28 @@ export class WordIntroductionController {
   pause() { this.cancel(); this.publish(true); }
   replay() { this.index = 0; return this.resume(); }
   private publish(waiting: boolean, audioFailed = false) { this.runtime.update({ phase: introductionPhases[this.index], waiting, audioFailed }); }
-  async resume() {
+  async listenWord() {
+    if(this.completed||this.completion)return;
+    this.cancel();
+    const generation=this.generation;
+    this.publish(true);
+    let played=false;
+    try{played=await this.runtime.speak([learningWordAudio(this.term)]);}catch{/* The next action remains available. */}
+    if(this.generation===generation)this.publish(true,!played);
+  }
+  advance() { this.index=introductionPhases.indexOf('ready');return this.resume(true); }
+  async resume(immediate=false) {
     if (this.completed) return;
     this.cancel();
     const generation = this.generation, abort = new AbortController(); this.abort = abort;
     const current = () => generation === this.generation && !abort.signal.aborted;
-    const english: SpeechSegment = { text: this.term, locale: 'en-US', tone: 'clear', cacheOnly: true, allowLocalFallback: false };
+    const english = learningWordAudio(this.term);
     const chinese: SpeechSegment = { text: meaningNarration(this.meaning), locale: 'zh-CN', tone: 'clear', allowLocalFallback: false };
     while (current()) {
       const phase = introductionPhases[this.index]; this.publish(false);
       if (phase === 'ready') {
         if (!this.completion) {
-          await (this.runtime.wait ?? wait)(1000, abort.signal);
+          if(!immediate)await (this.runtime.wait ?? wait)(1000, abort.signal);
           if (!current() || this.completed) return;
           if (!this.completion) {
             try { this.completion = Promise.resolve(this.runtime.complete()).catch(() => false); }

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createApp, type AppOptions } from '../server/index.ts';
 import { currentActivity } from '../shared/game-plan.ts';
 import { pendingLearningCheckpoint } from '../shared/learning-policy.ts';
+import {isChoiceQuestion} from '../shared/assessment-meaning.ts';
 import { assessmentCurrent } from '../shared/assessment.ts';
 import { createTestMode } from '../server/test-mode.ts';
 import { Store } from '../server/store.ts';
@@ -85,11 +86,13 @@ test('test learning, progress, completion rewards and assessment facts stay isol
     let measured: AssessmentSession = assessment;
     while (assessmentCurrent(measured)) {
       const item = assessmentCurrent(measured)!;
-      const body = item.dimension === 'look' ? { itemId: item.id, action: 'choose', selectedId: item.word.id } : { itemId: item.id, action: 'judge', judgement: 'correct' };
-      const response = await f.testing(`/assessments/${assessment.id}/actions`, 'POST', body, { Authorization: `Bearer ${parentToken}` });
+      const body=isChoiceQuestion(item)?{itemId:item.id,expectedVersion:0,action:'choose',selectedId:item.word.id}:{itemId:item.id,expectedVersion:0,action:'skip'};
+      const response=await f.testing(`/assessments/${assessment.id}/responses`,'POST',body);
       assert.equal(response.status, 200); measured = await response.json();
     }
-    const assessed = await f.state(); assert.ok(assessed.assessmentAttempts!.length); assert.ok(assessed.assessmentProgress!.length); assert.ok(assessed.growth!.verifiedWords);
+    assert.equal(assessment.oralScoring.version,1);
+    await f.json(`/assessments/${assessment.id}/submit`,'POST');
+    const assessed = await f.state(); assert.ok(assessed.assessmentAttempts!.length); assert.ok(assessed.assessmentProgress!.length); assert.equal(assessed.growth!.verifiedWords,0);
 
     assert.deepEqual(f.app.store.read(), formalBefore);
     assert.equal((await f.testing('/session', 'PATCH', { sessionId: child.id, complete: true })).status, 400);
@@ -152,7 +155,7 @@ test('recorded challenges, background failure, private replay and manual review 
     const token = await f.enter(), base = `http://127.0.0.1:${(f.app.server.address() as { port: number }).port}`;
     while (assessmentCurrent(challenge)) {
       const item = assessmentCurrent(challenge)!;
-      if (item.dimension === 'look') challenge = await f.json(`/assessments/${challenge.id}/responses`, 'POST', { itemId: item.id, expectedVersion: 0, action: 'choose', selectedId: item.word.id });
+      if (isChoiceQuestion(item)) challenge = await f.json(`/assessments/${challenge.id}/responses`, 'POST', { itemId: item.id, expectedVersion: 0, action: 'choose', selectedId: item.word.id });
       else {
         const response = await fetch(`${base}/api/test/assessments/${challenge.id}/recordings?itemId=${item.id}&version=0`, { method: 'POST', headers: { 'X-Playroom-Test': token, 'Content-Type': 'audio/wav' }, body: wav() });
         assert.equal(response.status, 200); challenge = await response.json();
@@ -168,7 +171,7 @@ test('recorded challenges, background failure, private replay and manual review 
     for (let i = 0; i < 50; i++) { challenge = (await f.state()).assessments!.find(row => row.id === challenge.id)!; if (challenge.job?.status === 'failed') break; await new Promise<void>(r => setImmediate(r)); }
     assert.equal(challenge.job?.status, 'failed');
     const response = await f.testing(`/assessments/${challenge.id}/review`, 'POST', { items: challenge.items.filter(item => item.dimension !== 'look').map(item => ({ itemId: item.id, responseVersion: item.response!.version, proposalVersion: 0, reviewVersion: 0, result: 'correct' })) }, auth);
-    assert.equal(response.status, 200); assert.ok((await f.state()).assessmentProgress!.length);
+    assert.equal(response.status, 409); assert.ok((await f.state()).assessmentProgress!.length);
     assert.equal((await f.state()).activeSession!.id, s.id); assert.deepEqual(f.app.store.read(), formalBefore);
   } finally { await f.close(); }
 });

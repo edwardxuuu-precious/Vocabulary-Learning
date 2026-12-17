@@ -1,3 +1,4 @@
+import {isChoiceQuestion} from './assessment-meaning.ts';
 import type { AppState, LearningSession } from './contracts.ts';
 import { assessmentDimensions, assessmentPicturePool, assessmentWords, sameAssessmentWord,maxAssessmentWords } from './assessment.ts';
 import { currentAssessmentAttempts } from './learning-evidence.ts';
@@ -32,7 +33,7 @@ export function learningVerification(state:VerificationData,wordIds:string[],now
     if(assessmentDimensions.every(dimension=>latest.get(dimension)?.result==='correct'))return {wordId:id,status:'passed' as const};
     const pending=(state.assessments??[]).some(test=>test.workflow==='recorded'&&test.submittedAt&&Date.parse(test.submittedAt)<=now.getTime()
       &&test.items.some(item=>item.word.id===id&&item.word.learningVersion===(word.learningVersion??0)&&item.word.term===word.term&&item.word.meaning===word.meaning
-        &&item.dimension!=='look'&&latest.get(item.dimension)?.result!=='correct'&&item.result===undefined
+        &&!isChoiceQuestion(item)&&latest.get(item.dimension)?.result!=='correct'&&item.result===undefined
         &&(state.learningTaskPolicy!==1||item.response?.kind==='recording'&&item.response.recording?.status==='ready')
         &&Date.parse(item.response?.answeredAt??'')>=Date.parse(latest.get(item.dimension)?.createdAt??'1970-01-01T00:00:00Z')));
     if(pending)return {wordId:id,status:'pending' as const};

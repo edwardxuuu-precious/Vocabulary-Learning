@@ -1,3 +1,4 @@
+import {spacedNewWordRecalls} from './new-word-flow.ts';
 import {resolvedStudyStep} from './study-progress.ts';
 import {orderReviewActivities} from './review-support.ts';
 import type { ActivityAction, ActivityState, LearningActivity, LearningSession, LearningStep, LearningTask, MemoryLoopPolicy } from './contracts.ts';
@@ -15,6 +16,7 @@ export function memoryLoopTasks(tasks: LearningTask[]): LearningTask[] {
 
 /** Reorder existing atomic goals; never drop a target or borrow unselected example words. */
 export function arrangeMemoryLoop(tasks: LearningTask[], activities: LearningActivity[], teachingSequence?:MemoryLoopPolicy['teachingSequence'],reviewSequence?:1): LearningActivity[] {
+  if(teachingSequence==='spaced-recall-v2')return spacedNewWordRecalls(tasks,arrangeMemoryLoop(tasks,activities,'meaning-recall-v1',reviewSequence));
   const rows: LearningActivity[] = [];
   const byId = new Map(activities.map(a=>[a.id,a]));
   const target = (wordId:string,step:LearningStep) => {const a=byId.get(`${wordId}:${step}`);return a?[a]:[];};
@@ -110,11 +112,23 @@ export function validMemoryLoopPolicy(session: LearningSession): boolean {
   if (!p || ![1,2,3].includes(p.version) || p.kind!=='memory-loop' || p.segmentSize!==8 || !session.activities || Object.keys(p).some(k=>!['version','kind','segmentSize','checkpoints','teachingSequence','guidanceVersion','reviewSequence'].includes(k))) return false;
   if(p.reviewSequence!==undefined&&(p.reviewSequence!==1||!session.reviewSupport||session.tasks?.some(task=>task.mode!=='review')))return false;
   if(p.guidanceVersion!==undefined&&p.guidanceVersion!==1)return false;
-  if(p.teachingSequence!==undefined&&(p.teachingSequence!=='meaning-recall-v1'||!session.tasks?.some(task=>task.mode==='new')
+  if(p.teachingSequence!==undefined&&(!['meaning-recall-v1','spaced-recall-v2'].includes(p.teachingSequence)||!session.tasks?.some(task=>task.mode==='new')
     ||session.tasks.some(task=>task.mode==='review')&&session.studyPlan?.purpose!=='learn'))return false;
   if (!Array.isArray(p.checkpoints) || !session.tasks || session.activities.some(a=>a.step==='recall'&&(a.kind!=='portal'||a.choices.length!==0))) return false;
   if (JSON.stringify(session.tasks)!==JSON.stringify(memoryLoopTasks(session.tasks))) return false;
   if (session.activities.map(a=>a.id).join('|')!==arrangeMemoryLoop(session.tasks,session.activities,p.teachingSequence,p.reviewSequence).map(a=>a.id).join('|')) return false;
+  if(p.teachingSequence==='spaced-recall-v2'){
+    const fullTasks=session.tasks.map(t=>t.mode==='new'&&!t.steps.includes('recall')?{...t,steps:[...t.steps,'recall' as const]}:t);
+    const restored=[...session.activities];
+    for(const task of fullTasks){
+      if(task.mode!=='new'||restored.some(a=>a.wordId===task.wordId&&a.step==='recall'))continue;
+      const word=restored.find(a=>a.wordId===task.wordId)?.word;
+      if(!word)return false;
+      restored.push({id:word.id+':recall',wordId:word.id,word,step:'recall',kind:'portal',choices:[]});
+    }
+    const expected=arrangeMemoryLoop(memoryLoopTasks(fullTasks),restored,p.teachingSequence);
+    if(expected.map(a=>a.id).join('|')!==session.activities.map(a=>a.id).join('|'))return false;
+  }
   if (JSON.stringify(p.checkpoints)!==JSON.stringify(freezeMemoryLoop(session.activities).checkpoints)) return false;
   const ack=session.acknowledgedCheckpoints??[];
   if (!Array.isArray(ack) || ack.some((id,i)=>id!==p.checkpoints[i])) return false;

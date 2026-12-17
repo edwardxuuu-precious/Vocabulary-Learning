@@ -1,4 +1,5 @@
 import json
+import re
 
 
 PRONUNCIATIONS = {
@@ -36,17 +37,25 @@ class WordComparison:
 
     def compare(self, term, pcm):
         targets, competitors = PRONUNCIATIONS[term]
-        grammar = json.dumps([*targets, *competitors, '[unk]'])
         open_reading = self.alternatives(pcm)
-        contrast_reading = self.alternatives(pcm, grammar)
+        candidate = open_reading[0]['text'] if open_reading else ''
+        alternatives = list(competitors)
+        if candidate not in (*targets, *competitors) and re.fullmatch(r'[a-z]{1,32}', candidate):
+            alternatives.append(candidate)
+        contrast_reading = self.alternatives(pcm, json.dumps([*targets, *alternatives, '[unk]']))
         result = {'openMargin': margin(open_reading, targets), 'contrastMargin': margin(contrast_reading, targets)}
-        if open_reading:
-            result['openText'] = open_reading[0]['text']
-        if open_reading and contrast_reading:
-            alternative = open_reading[0]['text']
-            if alternative in competitors and contrast_reading[0]['text'] == alternative:
-                result['alternative'] = {'word': alternative, 'openMargin': margin(open_reading, (alternative,)),
-                                         'contrastMargin': margin(contrast_reading, (alternative,))}
+        if candidate:
+            result['openText'] = candidate
+        if candidate in alternatives and contrast_reading and contrast_reading[0]['text'] == candidate:
+            result['alternative'] = {'word': candidate, 'openMargin': margin(open_reading, (candidate,)),
+                                     'contrastMargin': margin(contrast_reading, (candidate,))}
+        if candidate not in (*targets, *PRONUNCIATIONS) and re.fullmatch(r'[a-z]{1,32}', candidate):
+            # Short isolated words can lose to common words in the open language model.
+            quiz_words = list(dict.fromkeys([*targets, *competitors, *PRONUNCIATIONS, '[unk]']))
+            quiz_reading = self.alternatives(pcm, json.dumps(quiz_words))
+            quiz_word = quiz_reading[0]['text'] if quiz_reading else ''
+            if quiz_word in PRONUNCIATIONS and quiz_word != term:
+                result['quizAlternative'] = {'word': quiz_word, 'margin': margin(quiz_reading, (quiz_word,))}
         return result
 
     def black_in_phrase(self, pcm):

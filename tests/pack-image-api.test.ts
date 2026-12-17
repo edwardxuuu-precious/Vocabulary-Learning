@@ -35,6 +35,7 @@ async function fixture(configured=true,slow=false,probeGate?:Promise<void>){
 
 test('theme selection is validated; a newly themed sample-matching word generates a review proposal without changing the sample',async()=>{
   const f=await fixture();try{
+    f.store.mutate(data=>{data.words.find(word=>word.id==='starter-apple')!.imageTheme=visualTheme.id;});
     const original=f.store.read().words.find(word=>word.id==='starter-apple');
     const invalid=await f.request('/api/packs','POST',{title:'过期主题',rows:[{term:'apple',meaning:'苹果'}],imageTheme:'stale-theme'});
     assert.equal(invalid.status,409);assert.equal(f.requests(),0);assert.equal(f.store.read().packs.length,1);
@@ -42,7 +43,7 @@ test('theme selection is validated; a newly themed sample-matching word generate
     const pack=created.body.packs.find((item:{isSample?:boolean})=>!item.isSample);
     assert.equal((await f.waitPack(pack.id)).status,'review');assert.equal(f.requests(),1);
     const word=f.store.read().words.find(word=>word.packId===pack.id)!;
-    assert.equal(word.assetStatus,'review');assert.equal(word.imageTheme,visualTheme.id);assert.equal(pack.enabled,false);
+    assert.equal(word.assetStatus,'review');assert.equal(word.imageTheme,visualTheme.wordArtId);assert.equal(pack.enabled,false);
     assert.deepEqual(f.store.read().words.find(word=>word.id==='starter-apple'),original);
   }finally{await f.cleanup();}
 });

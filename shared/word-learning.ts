@@ -50,7 +50,7 @@ export function currentLearningSessionId(data:WordLearningData){
 }
 export const explicitStudySession=(session:LearningSession)=>!!(session.practiceOnly||session.mode==='relearn'||session.mode==='practice'||session.packGame||session.entrySource?.kind==='selected'||session.entrySource?.kind==='game');
 
-function sessionCovers(session:LearningSession,word:Word,now:Date){
+export function sessionCovers(session:LearningSession,word:Word,now:Date){
   if(!session.wordIds.includes(word.id)||!validAt(session.startedAt,now))return false;
   const snapshot=session.activities?.find(activity=>activity.wordId===word.id)?.word;
   return snapshot?sameSnapshot(word,snapshot):(word.learningVersion??0)===0;

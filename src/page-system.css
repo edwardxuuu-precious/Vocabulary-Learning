@@ -180,7 +180,7 @@
 .child-challenge .quest-lobby-heading{min-height:88px;margin:28px 0 26px}
 .child-challenge .quest-lobby-heading h1{font-size:38px;letter-spacing:-1px;color:#2e466c}
 .child-challenge .quest-lobby-heading>.mascot{width:88px;height:88px}
-.child-challenge :is(.quest-resume-card,.quest-plan-card,.quest-plan-card.is-primary,.quest-question,.quest-review-card,.quest-finish){border:1px solid #dbe4f2;background:linear-gradient(120deg,#fff 45%,#f5f5ff);box-shadow:0 8px 24px #47638a08;color:#2e466c;border-radius:30px}
+.child-challenge :is(.quest-resume-card,.quest-plan-card,.quest-plan-card.is-primary,.quest-question,.quest-review-card){border:1px solid #dbe4f2;background:linear-gradient(120deg,#fff 45%,#f5f5ff);box-shadow:0 8px 24px #47638a08;color:#2e466c;border-radius:30px}
 .child-challenge :is(.quest-resume-card,.quest-plan-card.is-primary)::after{display:none}
 .child-challenge .quest-resume-copy>strong,.child-challenge .quest-plan-copy>h2{color:#2e466c;font-size:30px}
 .child-challenge .quest-resume-copy>small,.child-challenge .quest-plan-copy>p{color:#7b8ba5}
@@ -188,8 +188,8 @@
 .child-challenge .quest-resume-progress{background:#e5eaf4}
 .child-challenge .quest-resume-progress>span{background:#727cde}
 .child-challenge .quest-plan-count strong{color:#6273c7}
-.child-challenge .quest-plan-pictures>span{transform:none;border:1px solid #e1e6f0;box-shadow:0 4px 14px #50608f09;border-radius:20px;background:white}
-.child-challenge .quest-plan-pictures>span:nth-child(2){transform:translateY(-8px)}
+
+
 .child-challenge .quest-word-grid>button{border:1px solid #dbe4f2;background:white;box-shadow:0 4px 14px #50608f09;border-radius:23px}
 .child-challenge .quest-word-grid>button[aria-pressed=true]{border-color:#8d9ae3;background:#f4f5ff;box-shadow:0 0 0 1px #8d9ae344}
 .child-challenge .quest-question-top{background:transparent;border-bottom:1px solid #edf0f7;padding:18px 26px}
@@ -208,9 +208,6 @@
 .child-challenge .quest-selection-footer>.quest-button{min-height:56px;font-size:18px;padding:13px 22px;border-radius:17px}
 .child-challenge .quest-nav-button{border:1px solid #dbe4f2;box-shadow:none}
 .child-challenge .quest-recording-caption,.child-challenge .quest-encouragement{font-size:13px;color:#8491a8}
-dialog.quest-native-pause:not([open]){display:none}
-dialog.quest-native-pause[open]{display:flex;width:min(420px,calc(100% - 40px));max-height:calc(100dvh - 40px);margin:auto;padding:30px;border:1px solid #dbe4f2;border-radius:28px;background:white;box-shadow:0 24px 90px #2339532b;overflow:auto}
-dialog.quest-native-pause::backdrop{background:#243b5b59;backdrop-filter:blur(5px)}
 
 @media(max-width:760px){
   .word-picker,.growth-page,.companion-library,.parent-page.parent-studio{padding:30px 20px 38px}
@@ -247,7 +244,7 @@ dialog.quest-native-pause::backdrop{background:#243b5b59;backdrop-filter:blur(5p
   .child-challenge .quest-lobby-heading{min-height:72px;margin:23px 0 24px}
   .child-challenge .quest-lobby-heading h1{font-size:29px;letter-spacing:-.7px}
   .child-challenge .quest-lobby-heading>.mascot{width:72px;height:72px}
-  .child-challenge :is(.quest-resume-card,.quest-plan-card,.quest-plan-card.is-primary,.quest-question,.quest-review-card,.quest-finish){border-radius:25px}
+  .child-challenge :is(.quest-resume-card,.quest-plan-card,.quest-plan-card.is-primary,.quest-question,.quest-review-card){border-radius:25px}
   .child-challenge .quest-resume-copy>strong,.child-challenge .quest-plan-copy>h2{font-size:25px}
   .child-challenge .quest-resume-action,.child-challenge .quest-primary{font-size:17px;min-height:52px;padding:12px 17px;border-radius:15px}
   .child-challenge .quest-question-top{padding:15px 18px}

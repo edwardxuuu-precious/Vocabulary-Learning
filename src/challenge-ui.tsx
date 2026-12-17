@@ -23,15 +23,18 @@ export function ChallengeIcon({ name }: { name: ChallengeIconName }) {
 }
 export const challengeStages: Record<AssessmentDimension, { name: string; title: string; instruction: string; icon: ChallengeIconName; color: string }> = {
   'zh-en': { name: '中文 → 英文', title: '看中文，说英文', instruction: '这个意思，用英语怎么说？', icon: 'translate', color: 'amber' },
-  read: { name: '独立朗读', title: '试着自己读出来', instruction: '看一看这个词，再用声音回答。', icon: 'book', color: 'blue' },
-  'en-zh': { name: '英文 → 中文', title: '用中文说说它的意思', instruction: '这个英文词，是什么意思呢？', icon: 'translate', color: 'purple' },
+  read: { name: '独立朗读', title: '读出这个英文词', instruction: '读一个单词就可以。', icon: 'book', color: 'blue' },
+  'en-zh': { name: '英文 → 中文', title: '用中文说说它的意思', instruction: '录下这个词的中文意思。', icon: 'translate', color: 'purple' },
   look: { name: '看词选图', title: '找到它的图片', instruction: '看清英文，选出对应的图片。', icon: 'picture', color: 'green' },
 };
+export const sentenceChoiceStage={name:'选词补句',title:'选出横线里的英文词',instruction:'点一下横线上该填的词。',icon:'book' as const,color:'amber'};
+export const meaningChoiceStage={name:'选中文意思',title:'选出这个词的中文意思',instruction:'点一下对应的中文。',icon:'translate' as const,color:'purple'};
+
 export function ChallengeRoute({ session, dimensions: planned }: { session?: AssessmentSession; dimensions?: AssessmentDimension[] }) {
   const dimensions = assessmentDimensions.filter(dimension => session ? session.items.some(item => item.dimension === dimension) : !planned || planned.includes(dimension));
   const active = session?.items.find(item => !item.response)?.dimension;
   return <ol className="quest-route" aria-label="挑战关卡">{dimensions.map((dimension, index) => {
-    const stage = challengeStages[dimension], complete = Boolean(session && session.items.filter(item => item.dimension === dimension).every(item => item.response));
+    const stage = dimension==='zh-en'&&session?.items.filter(item=>item.dimension===dimension).every(item=>item.answerFormat==='sentence-choice')?sentenceChoiceStage:dimension==='en-zh'&&(!session||session.items.some(item=>item.answerFormat==='meaning-choice'))?meaningChoiceStage:challengeStages[dimension], complete = Boolean(session && session.items.filter(item => item.dimension === dimension).every(item => item.response));
     return <li key={dimension} className={`quest-stage quest-${stage.color} ${complete ? 'is-done' : active === dimension ? 'is-current' : ''}`} aria-current={active === dimension ? 'step' : undefined}>
       <span className="quest-stage-icon"><ChallengeIcon name={complete ? 'check' : stage.icon} /></span><span><small>{complete ? '已作答' : `第 ${index + 1} 关`}</small><strong>{stage.name}</strong></span>
     </li>;

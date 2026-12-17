@@ -1,0 +1,624 @@
+/* Interior surfaces follow the same alignment as the cover and result pages.
+   The illustration stays in the heading. Only the task uses the light area. */
+.app .ui-activity-nav:has(.ui-progress) {
+  padding-block:0; margin-block-end:var(--ui-space-5); border:0;
+  column-gap:var(--ui-space-5);
+}
+.app .ui-activity-nav .ui-progress-summary {
+  color:var(--ui-muted);font:600 var(--ui-body)/1.35 var(--ui-font)
+}
+.app .ui-activity-nav .ui-progress-summary strong {font:750 var(--ui-section-title)/1 var(--ui-number)}
+.app .ui-activity-nav .ui-progress-track {height:10px;background:var(--ui-line)}
+.app .ui-activity-nav .ui-progress-track>span {
+  background:linear-gradient(105deg,var(--ui-accent),var(--ui-cobalt));
+}
+.app .ui-activity-nav :is(.ui-secondary,.learning-help-trigger) {border-radius:var(--ui-pill)}
+.app .ui-task-heading {
+  position:relative;isolation:isolate;overflow:clip;
+  display:flex;align-items:center;justify-content:flex-start;flex-shrink:0;
+  gap:var(--ui-space-4);min-height:116px;
+  padding:var(--ui-space-3) var(--ui-panel-padding);
+  background:var(--ui-spotlight);color:var(--ui-surface);
+  border-radius:var(--ui-panel-radius) var(--ui-panel-radius) 0 0;
+}
+.app .ui-task-heading::before, .app .ui-task-heading::after {
+  content:"";position:absolute;z-index:-1;pointer-events:none
+}
+.app .ui-task-heading::before {
+  inset:0;background:var(--ui-dot-pattern);
+  mask-image:linear-gradient(106deg,#0003,transparent 34% 60%,#0005);
+}
+.app .ui-task-heading::after {
+  width:236px;aspect-ratio:1;right:calc(var(--ui-panel-padding) - 51px);
+  background:var(--ui-orbit);top:50%;transform:translateY(-50%)
+}
+.app .ui-task-heading .ui-task-copy {flex:1;min-width:0}
+.app .ui-task-heading .ui-task-copy h1 {
+  font:800 var(--ui-task-title)/1.35 var(--ui-display);
+  margin:0;letter-spacing:-.02em;color:var(--ui-surface);text-align:left;text-wrap:balance;
+}
+.app .ui-task-heading h1::after, .app .parent-workspace-content .ui-page-title h1::after {
+  content:"";display:inline-block;margin-inline-start:var(--ui-space-4);
+  width:29px;height:.55em;transform:skewX(-26deg);background:var(--ui-speed-mark);
+  vertical-align:.1em;
+}
+.app .ui-task-heading .ui-task-guide {
+  display:flex;align-items:center;gap:var(--ui-space-3);flex-wrap:wrap;
+  margin-top:var(--ui-space-1)
+}
+.app .ui-task-guide p {
+  margin:0;font:500 var(--ui-body)/1.55 var(--ui-font);
+  color:var(--ui-sky);text-align:left;text-wrap:pretty
+}
+.app .game-page .ui-task-guide .ext-help {
+  background:var(--ui-surface);color:var(--ui-accent-edge);min-height:var(--ui-touch)
+}
+.app .ui-task-heading :is(.lesson-review,.ui-task-state) {
+  padding:var(--ui-space-1) var(--ui-space-3);color:var(--ui-ink);font-weight:700;
+  font-size:var(--ui-caption);background:var(--ui-sunlit);border-radius:var(--ui-pill)
+}
+.app .ui-task-heading>.collection-art,
+.app.screen-play .ui-task-heading>.mascot.small {
+  position:relative;order:3;width:134px;max-width:24%;height:96px;max-height:none;
+  margin:0;padding:0;flex:none;object-fit:contain;filter:drop-shadow(0 4px 4px var(--ui-scrim))
+}
+.app.screen-play .lesson-page>.ui-task-heading {
+  align-self:stretch;margin:0;border-radius:var(--ui-card-radius)
+}
+.app .unified-task:not(.unified-task-learn) .task-card,
+.app .sentence-lesson, .app .quest-review-card {padding-top:0}
+.app .unified-task:not(.unified-task-learn) .task-card>.ui-task-heading,
+.app .sentence-lesson>.ui-task-heading,.app .quest-review-card>.ui-task-heading {
+  margin-inline:calc(-1 * var(--ui-panel-padding))
+}
+.app .quest-question>.ui-task-heading {padding:var(--ui-space-3) var(--ui-panel-padding)}
+.app .quest-shell .quest-review-card .ui-task-guide p {color:var(--ui-sky);margin:0}
+
+/* Match content height instead of stretching the play board to the window. */
+.app.screen-play .game-page .game-stage,
+.app.screen-play .game-page.game-extra-listen-first .game-stage.extra-stage {
+  width:100%;max-width:100%;flex:0 0 auto;min-height:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  border-radius:var(--ui-panel-radius);background:var(--ui-surface);box-shadow:var(--ui-shadow);
+  padding:0 var(--ui-panel-padding);gap:var(--ui-space-6)
+}
+.app.screen-play .game-page .game-stage>.ui-task-heading {
+  width:auto;align-self:stretch;margin:0 calc(-1 * var(--ui-panel-padding))
+}
+.app.screen-play .game-page .game-stage>.game-action-bar {
+  width:100%;max-width:100%;padding:var(--ui-space-4) 0;margin:0;
+  border-top:1px solid var(--ui-divider);flex:none
+}
+.app.screen-play .game-page .game-action-bar .game-action-inner {
+  max-width:none;width:100%;padding:0
+}
+.app.screen-play .game-page .game-action-bar .game-skip {
+  font:600 var(--ui-body)/1.4 var(--ui-font);color:var(--ui-muted);
+  padding-inline:var(--ui-space-2);text-decoration:none
+}
+.app .game-page .ext-help-text {
+  background:var(--ui-honey);font:600 var(--ui-body)/1.55 var(--ui-font);color:var(--ui-warning);
+  border-radius:var(--ui-control-radius);margin:0;padding:var(--ui-space-3) var(--ui-space-5)
+}
+.app.screen-play .game-page .game-stage .game-audio:not(.ext-question) {
+  color:var(--ui-ink);background:var(--ui-hero-action);border:0;
+  border-radius:var(--ui-pill);box-shadow:var(--ui-hero-shadow);
+  font:750 18px/1.4 var(--ui-display);gap:var(--ui-space-3)
+}
+.app.screen-play .game-page .game-stage .game-audio:enabled:hover {filter:brightness(1.035)}
+.app.screen-play .game-page .game-stage .game-audio:enabled:active {
+  box-shadow:inset 0 2px 3px var(--ui-scrim);transform:translateY(2px)
+}
+.app.screen-play .game-page .game-stage .game-audio.is-playing {
+  background:var(--ui-honey);box-shadow:0 0 0 3px var(--ui-gold)
+}
+.app.screen-play .game-page .game-stage .game-audio .game-audio-label {color:inherit}
+.app.screen-play .game-page .game-stage .game-audio:disabled:not(.is-playing) {
+  background:var(--ui-surface-soft);color:var(--ui-muted);box-shadow:none
+}
+.app.screen-play .game-page .game-stage .game-flip-card {
+  width:auto;padding:var(--ui-space-3) var(--ui-space-8) var(--ui-space-3) var(--ui-space-4);
+  flex-direction:row;min-height:var(--ui-hero-height);font-size:var(--ui-section-title)
+}
+.app.screen-play .game-page .game-flip-card>svg {
+  width:var(--ui-touch);height:var(--ui-touch);border-radius:var(--ui-pill);
+  padding:var(--ui-space-2);background:var(--ui-ink);color:var(--ui-sunlit)
+}
+.app .game-page .ui-task-heading .game-flip-track {
+  gap:var(--ui-space-2);flex-wrap:wrap;max-width:40%;margin:0;
+}
+.app .game-page .game-flip-track .game-mini-card {
+  width:32px;height:40px;transform:none;border:1px solid var(--ui-sky);border-radius:var(--ui-space-2);
+  background:transparent;color:var(--ui-sky);box-shadow:none;font-size:var(--ui-section-title)
+}
+.app .game-page .game-flip-track .is-current {background:var(--ui-sun);border-color:transparent;color:var(--ui-ink);transform:rotate(-7deg)}
+.app .game-page .game-flip-track .is-paired {background:var(--ui-mint);color:var(--ui-success)}
+.app.screen-play .game-page:is(.game-flip,.game-supply,.game-extra-listen-first) .game-stage .game-picture-choices {
+  max-width:min(100%,clamp(520px,83dvh,790px));gap:var(--ui-space-5)
+}
+.app.screen-play .game-page .game-picture-choices .game-picture,
+.app .unified-task .task-picture-choices button {
+  border-radius:var(--ui-card-radius);padding:var(--ui-space-2);
+  min-width:0;min-height:0;overflow:hidden;grid-template-rows:minmax(0,1fr)
+}
+.app .game-page .game-picture-choices .game-picture img,
+.app .unified-task .task-picture-choices button img {
+  max-height:100%;max-width:100%;width:100%;height:100%;min-height:0;
+  object-fit:contain;border-radius:var(--ui-control-radius)
+}
+.app.screen-play .game-page .game-picture:not(.is-correct,.is-retry,.is-paired),
+.app .unified-task .task-picture-choices button:not([class*="is-"]) {
+  border-color:var(--ui-line);background:var(--ui-surface);box-shadow:var(--ui-shadow);
+}
+.app.screen-play .game-page .game-picture:enabled:not(.is-correct,.is-retry):hover,
+.app .unified-task .task-picture-choices button:enabled:hover,
+.app.screen-play .game-page .ext-tile:enabled:not(.is-picked):hover {
+  border-color:var(--ui-cobalt);box-shadow:var(--ui-lift)
+}
+/* Keep the picture, spoken prompt, and response comfortably close. */
+.app .game-page .pair-answer-heading :is(span,.pair-undo),.app .game-page .ext-slot>span {color:var(--ui-muted)}
+.app.screen-play .game-page .game-stage .oral-practice {
+  background:var(--ui-surface-soft);border:0;border-radius:var(--ui-card-radius)
+}
+.app.screen-play .game-page .game-stage .oral-record:not(.is-recording) {
+  background:var(--ui-accent);color:var(--ui-surface);box-shadow:var(--ui-button-shadow)
+}
+.app.screen-play .game-page .game-stage .pair-listen {background:var(--ui-card-light)}
+.app.screen-play .game-page .game-stage .pair-listen .game-audio {
+  border-radius:var(--ui-card-radius)
+}
+.app .game-page .game-stage .ext-tile:not(.is-picked,.is-focused) {
+  border-color:var(--ui-line);border-radius:var(--ui-card-radius);box-shadow:var(--ui-shadow)
+}
+.app .game-page .game-stage .ext-slot:not(.is-filled,:has(.ext-placed)) {
+  border-color:var(--ui-cover-blue);background:var(--ui-sky)
+}
+.app .game-stage .ext-tile img {object-fit:contain}
+.app .game-page .ext-keyboard button:enabled:not([aria-pressed=true]),
+.app .unified-task .task-letter-bank>button:enabled {
+  font-family:var(--ui-word-font);font-weight:750;
+  color:var(--ui-ink);background:var(--ui-surface);border-color:var(--ui-line);
+  box-shadow:0 3px 0 var(--ui-line)
+}
+.app .unified-task .task-letter-slots>button:enabled {color:var(--ui-accent);background:var(--ui-sky)}
+.app .unified-task .task-picture figcaption {color:var(--ui-ink)}
+.app .unified-task .task-word-cue,.app .recall-practice .recall-word,
+.app .quest-question[data-answer] .quest-word:not(:has(.quest-sentence)) {
+  background:var(--ui-card-light);border:0;border-radius:var(--ui-card-radius);
+  color:var(--ui-ink)
+}
+.app .unified-task .task-word-cue strong,.app .recall-practice .recall-word {
+  font-family:var(--ui-word-font);color:var(--ui-night);font-weight:750;
+}
+.app .unified-task .task-audio-cue,.app .task-repair-board .task-repair-speaker {
+  background:var(--ui-card-light);color:var(--ui-night);border:0;
+  border-radius:var(--ui-card-radius);box-shadow:none
+}
+.app .unified-task .task-audio-cue svg,
+.app .unified-task .task-mic-disc:not(.is-recording,.is-saved) {
+  border-radius:var(--ui-pill);background:var(--ui-hero-action);color:var(--ui-night);
+  width:96px;height:96px;padding:var(--ui-space-6);box-shadow:var(--ui-hero-shadow)
+}
+.app .unified-task .task-audio-cue:hover:enabled {background:var(--ui-accent-soft)}
+.app .unified-task .task-speech-title {color:var(--ui-ink)}
+.app .unified-task .task-sound-options .task-sound-option {
+  border-radius:var(--ui-control-radius);opacity:1
+}
+.app .unified-task .task-sound-option:not(.is-correct,.is-chosen,.is-retry,.is-playing) {
+  background:var(--ui-surface);color:var(--ui-muted);border-color:var(--ui-line);box-shadow:none
+}
+.app .unified-task .task-sound-option .task-sound-symbol {
+  background:var(--ui-surface-soft);color:var(--ui-muted);border-radius:var(--ui-pill);
+  font:750 var(--ui-section-title)/1 var(--ui-number)
+}
+.app .unified-task .task-sound-option:enabled .task-sound-symbol {color:var(--ui-surface);background:var(--ui-accent)}
+.app .unified-task .task-sound-option:enabled {box-shadow:var(--ui-shadow)}
+.app .unified-task .task-sound-option:enabled:hover {border-color:var(--ui-accent)}
+.app .unified-task .task-sound-option.is-playing {
+  border-color:var(--ui-gold);background:var(--ui-warm);color:var(--ui-ink)
+}
+.app .unified-task .task-sound-option.is-playing .task-sound-symbol {background:var(--ui-sun);color:var(--ui-night)}
+.app .unified-task .task-sound-option.is-correct .task-sound-symbol {background:var(--ui-success);color:var(--ui-surface)}
+.app .unified-task .task-action-row .task-action-bar {
+  display:flex;gap:var(--ui-space-3);flex-wrap:wrap;align-items:center
+}
+.app .unified-task .task-action-bar>div:empty {display:none}
+.app .unified-task .task-action-bar .task-feedback {
+  flex:1 1 220px;font:600 var(--ui-body)/1.5 var(--ui-font);text-wrap:pretty
+}
+.app .unified-task .tone-normal .task-feedback {color:var(--ui-muted)}
+.app .unified-task .tone-success .task-feedback {color:var(--ui-success)}
+.app .unified-task .tone-error .task-feedback {color:var(--ui-warning)}
+.app .unified-task .task-action-bar .task-skip-slot {margin-inline-end:auto}
+.app .unified-task .task-action-bar .task-primary-slot {margin-inline-start:auto}
+.app .unified-task .task-action-bar .task-secondary-slot:not(:empty)+.task-primary-slot {margin-inline-start:0}
+.app .unified-task .task-action-row .task-skip {font-size:var(--ui-body)}
+.app .unified-task .task-secondary-slot button {color:var(--ui-accent-edge);border-radius:var(--ui-pill)}
+.app .lesson-content .recall-practice {
+  background:var(--ui-surface);border:0;box-shadow:none
+}
+.app .lesson-practice .recall-demo-rounds .is-current {background:var(--ui-honey);color:var(--ui-ink)}
+.app .quest-shell .quest-question.quest-instruction-intro {
+  padding:0;display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr);
+  overflow:clip;align-items:stretch;gap:0;background:var(--ui-surface)
+}
+.app .quest-instruction-intro .quest-intro-art {
+  width:100%;display:grid;place-items:center;background:var(--ui-orbit),var(--ui-spotlight)
+}
+.app .quest-intro-art .collection-art {width:min(80%,235px);height:auto;aspect-ratio:1}
+.app .quest-instruction-intro .quest-intro-copy {
+  display:flex;flex-direction:column;min-width:0;align-items:flex-start;gap:var(--ui-space-4);
+  text-align:left;padding:var(--ui-panel-padding)
+}
+.app .quest-intro-copy :is(h1,p,.quest-example,.quest-instruction-actions) {
+  text-align:left;justify-content:flex-start;margin:0;max-width:100%
+}
+.app .quest-intro-copy .quest-instruction-symbol {border-radius:var(--ui-control-radius);margin:0}
+.app .quest-intro-copy .quest-example {
+  background:var(--ui-accent-soft);color:var(--ui-ink);border-radius:var(--ui-control-radius);flex-wrap:wrap
+}
+.app .quest-question .quest-recorder {
+  align-items:center;justify-content:center;margin:0;width:100%
+}
+.app .quest-question .quest-recorder .quest-mic-button:not(.is-recording,.is-preparing),
+.app .quest-intro-copy .quest-instruction-actions .quest-primary {
+  color:var(--ui-night);background:var(--ui-hero-action);box-shadow:var(--ui-hero-shadow);
+  border-radius:var(--ui-pill);border:0
+}
+.app .quest-review-card .quest-answer-group {border:1px solid var(--ui-line);border-radius:var(--ui-control-radius);overflow:clip}
+.app .quest-review-card .quest-answer-group h2 {margin:0;padding:var(--ui-space-3) var(--ui-space-4)}
+.app .quest-review-card .quest-draft-answer {padding-inline:var(--ui-space-4)}
+.app .quest-review-card .quest-system-details {
+  padding:0 var(--ui-space-4);background:var(--ui-surface-soft);border-radius:var(--ui-control-radius)
+}
+.app .quest-review-card .quest-system-details[open] {padding-bottom:var(--ui-space-4)}
+.app .quest-review-card .quest-system-details dl {margin:var(--ui-space-2) 0;background:var(--ui-surface);padding:var(--ui-space-3);border-radius:var(--ui-field-radius)}
+.app .quest-shell .quest-review-card {background:var(--ui-surface)}
+.app .quest-shell .quest-review-card .quest-review-body {margin-top:var(--ui-space-4)}
+.app .sentence-shell .sentence-lesson .sentence-scene {
+  border-radius:var(--ui-card-radius);background:var(--ui-card-light)
+}
+.app .sentence-shell .sentence-lesson .sentence-scene img {object-fit:contain}
+.app .sentence-shell .sentence-intro {
+  background:var(--ui-orbit),var(--ui-spotlight);border:0;box-shadow:var(--ui-glow)
+}
+.app .sentence-shell .sentence-intro h1 {color:var(--ui-surface)}
+.app .sentence-shell .sentence-intro p {color:var(--ui-sky)}
+.app .sentence-shell .sentence-intro .sentence-primary {
+  background:var(--ui-hero-action);color:var(--ui-night);border-radius:var(--ui-pill);
+  box-shadow:var(--ui-hero-shadow)
+}
+.app .growth-reward .reward-main-card .reward-focused-hero {
+  background:var(--ui-spotlight);padding:var(--ui-space-6);border-radius:var(--ui-card-radius);
+  gap:var(--ui-space-3)
+}
+.app .growth-reward .reward-main-card .reward-focused-hero :is(h1,.reward-word-total,.reward-word-total span) {color:var(--ui-surface)}
+.app .growth-reward .reward-main-card .reward-focused-hero .reward-word-total strong {color:var(--ui-sun)}
+.app .growth-reward .reward-main-card :is(.reward-focused-hero,.game-round-hero) .reward-companion {background:var(--ui-orbit)}
+.app .growth-reward .reward-main-card .reward-word-pictures img {object-fit:contain;border-radius:var(--ui-field-radius)}
+
+@media(min-width:801px) {
+  .app .quest-question:is([data-answer=zh-en],[data-answer=en-zh],[data-answer=read]):has(.quest-recorder):not(:has(.quest-cue-unavailable)) .quest-question-body {
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:285px;
+  }
+  .app .quest-shell .quest-question:has(.quest-recorder) .quest-word:not(:has(.quest-sentence)) {min-height:180px}
+  .app .quest-question .quest-recorder .quest-mic-button {margin-inline:auto}
+  .app .unified-task:not(.unified-task-learn) .task-card:has(.task-picture-choices) {grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr)}
+}
+/* Short dialogs, help and collections stay compact even on wide screens. */
+.app .parent-pin-modal form {margin:0}
+.app .parent-pin-modal .pin-field {gap:var(--ui-space-2);color:var(--ui-ink);font-size:var(--ui-body)}
+.app .parent-pin-modal .pin-field input {border-radius:var(--ui-control-radius);background:var(--ui-surface-soft);border:1px solid var(--ui-line)}
+.app dialog.task-help-dialog .task-help-header {
+  background:var(--ui-spotlight);color:var(--ui-surface);border-bottom:0
+}
+.app dialog.task-help-dialog .task-help-header h2 {color:var(--ui-surface)}
+.app dialog.task-help-dialog .task-help-header p {color:var(--ui-sky)}
+.app dialog.task-help-dialog .task-help-header .mascot.small {
+  width:68px;height:68px;background:var(--ui-orbit);margin:0;flex:none
+}
+.app dialog.task-help-dialog .task-help-close {background:var(--ui-surface);color:var(--ui-ink);border-radius:var(--ui-pill)}
+.app dialog.task-help-dialog .task-rule-board {background:var(--ui-card-light)}
+.app dialog.task-help-dialog .task-rule-steps li.is-current {background:var(--ui-honey);color:var(--ui-ink)}
+.app dialog.task-help-dialog .task-rule-steps li.is-current b {background:var(--ui-night);color:var(--ui-sun)}
+.app dialog.task-help-dialog .task-rule-steps li span {font-size:var(--ui-body)}
+dialog.screen-rest-dialog {
+  background:radial-gradient(ellipse at 50% 12%,var(--ui-sky),var(--ui-paper) 80%)
+}
+dialog.screen-rest-dialog .screen-rest-countdown {font-family:var(--ui-number);color:var(--ui-night)}
+dialog.screen-rest-dialog .screen-rest-symbol {color:var(--ui-cover-blue)}
+.app .growth-page .growth-word-card[open] {background:var(--ui-surface-soft);border-radius:var(--ui-control-radius)}
+.app .growth-word-card[open] summary {padding-inline:var(--ui-space-4)}
+.app .growth-page .growth-word-skills>span:not(.is-verified,.is-passed) {background:var(--ui-surface)}
+.app .growth-page .growth-word-card[open] .growth-word-skills {padding:var(--ui-space-4)}
+.companion-portrait .companion-more[open] {line-height:1.8}
+.companion-portrait .companion-more[open] p {font-size:var(--ui-body);color:var(--ui-ink);max-width:38em}
+
+/* Records and preparation use a quieter surface. Keep filters apart from data. */
+.app .parent-workspace-content :is(.parent-panel,.preparation-book,.prep-import,.image-review-panel,.parent-disclosure),
+.app .assessment-page .assessment-card {border:0;box-shadow:var(--ui-shadow)}
+.app :is(.parent-workspace-content,.assessment-page) :is(.panel-heading>h2,.parent-panel>h2,.parent-history-heading h3,.assessment-card>h2,.prep-import-heading h2),
+.app .growth-panel .growth-section-heading h2 {
+  display:flex;gap:var(--ui-space-3);align-items:center;color:var(--ui-ink);
+  font:750 var(--ui-section-title)/1.4 var(--ui-display);margin:0
+}
+.app :is(.parent-workspace-content,.assessment-page) :is(.panel-heading>h2,.parent-panel>h2,.parent-history-heading h3,.assessment-card>h2,.prep-import-heading h2)::before,
+.app .growth-panel .growth-section-heading h2::before {
+  content:"";display:block;width:5px;height:1em;
+  border-radius:var(--ui-pill);background:var(--ui-cobalt);flex:none
+}
+.app .parent-workspace .parent-preferences .setting-fields {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-4)
+}
+.app .parent-workspace .setting-fields .learning-strategy-setting {
+  grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  gap:var(--ui-space-1) var(--ui-space-4);border:0;padding:var(--ui-space-2) 0;
+  align-items:center
+}
+.app .parent-workspace .setting-fields .learning-strategy-setting select {
+  grid-column:2;grid-row:1/3;min-width:0;width:100%;font-size:var(--ui-body)
+}
+.app .parent-workspace .setting-fields .learning-strategy-setting small {grid-column:1;grid-row:2;color:var(--ui-muted)}
+.app .parent-workspace .setting-fields>.number-setting {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+  gap:var(--ui-space-3);padding:var(--ui-space-4);min-width:0;
+  border:0;background:var(--ui-surface-soft);border-radius:var(--ui-control-radius)
+}
+.app .parent-workspace .setting-fields>.number-setting input {
+  font:700 var(--ui-section-title)/1.2 var(--ui-number);
+  background:var(--ui-surface);color:var(--ui-ink);border:1px solid var(--ui-line)
+}
+.app .setting-fields .setting-sound {grid-column:1/-1;border-top:1px solid var(--ui-divider);padding-top:var(--ui-space-4)}
+.app .parent-preferences .setting-sound .panel-heading {margin:0;display:flex;justify-content:space-between;gap:var(--ui-space-3);align-items:center}
+.app .parent-preferences .setting-sound h3 {margin:0;font:700 var(--ui-section-title)/1.3 var(--ui-display)}
+.app .parent-preferences .setting-sound .switch-setting {
+  display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-4);
+  padding:var(--ui-space-3) 0;border-bottom:0
+}
+.app .parent-preferences .setting-sound .switch-setting+.switch-setting {border-top:1px solid var(--ui-divider)}
+.app .parent-workspace .parent-preferences .switch-setting input[type=checkbox] {
+  appearance:none;display:block;flex:none;width:48px;height:28px;min-height:0;
+  padding:3px;margin:0;border:0;border-radius:var(--ui-pill);background:var(--ui-muted);cursor:pointer
+}
+.app .parent-workspace .parent-preferences .switch-setting input[type=checkbox]::before {
+  content:"";display:block;width:22px;height:22px;border-radius:var(--ui-pill);background:var(--ui-surface);
+}
+.app .parent-workspace .parent-preferences .switch-setting input:checked {background:var(--ui-accent)}
+.app .parent-workspace .parent-preferences .switch-setting input:checked::before {transform:translateX(20px)}
+.app .parent-workspace .parent-preferences .parent-options {grid-column:1/-1}
+.app .parent-workspace .parent-options summary {font-size:var(--ui-body);color:var(--ui-accent-edge)}
+.app .parent-workspace .parent-options[open] .parent-option-fields {
+  padding:var(--ui-space-4);background:var(--ui-surface-soft);border-radius:var(--ui-control-radius);
+  gap:var(--ui-space-4)
+}
+.app .parent-workspace .parent-options[open] .parent-option-fields>* {min-width:0;gap:var(--ui-space-2)}
+.app .parent-workspace .parent-disclosure[open]>.parent-disclosure-content {border-top:1px solid var(--ui-divider)}
+.app .parent-workspace .parent-panel .word-archive-filters {
+  background:var(--ui-surface-soft);padding:var(--ui-space-4);border-radius:var(--ui-control-radius)
+}
+.app .parent-workspace .lesson-rounds[open] {border:1px solid var(--ui-line);border-radius:var(--ui-control-radius)}
+.app .parent-workspace .lesson-rounds[open]>summary {color:var(--ui-accent-edge);font-weight:700}
+.app .parent-workspace .lesson-round-word[open] .lesson-steps {background:var(--ui-surface-soft);padding:var(--ui-space-4);border-radius:var(--ui-field-radius)}
+.app .word-archive-grid .word-archive-card {padding:var(--ui-space-3);border-radius:var(--ui-control-radius);border:1px solid var(--ui-divider)}
+.app .word-archive-grid .word-archive-card:hover {box-shadow:var(--ui-shadow);border-color:var(--ui-cobalt)}
+.app .parent-workspace .parent-test-row>span {background:var(--ui-surface-soft);border-radius:var(--ui-pill);padding:var(--ui-space-1) var(--ui-space-3);color:var(--ui-muted)}
+.app .parent-workspace .parent-test-row>div strong b {color:var(--ui-ink);font-family:var(--ui-number)}
+.app .assessment-page .assessment-card .review-plan-summary,
+.app .lesson-plan-settings {background:var(--ui-card-light);border:0;border-radius:var(--ui-card-radius);padding:var(--ui-space-5)}
+.app .assessment-page .assessment-card .assessment-results>article>div strong {font:700 var(--ui-section-title)/1.3 var(--ui-word-font)}
+.app .assessment-page .assessment-results>article>strong {color:var(--ui-muted);text-align:left}
+.app .assessment-page .assessment-results>article>button {background:var(--ui-accent-soft);border:0;border-radius:var(--ui-pill);color:var(--ui-accent-edge)}
+.app .assessment-page .assessment-results>article>button:enabled:hover {background:var(--ui-accent);color:var(--ui-surface)}
+.app .parent-workspace .prep-materials .prep-material {border:0;border-radius:var(--ui-control-radius);background:var(--ui-surface-soft);padding:var(--ui-space-4)}
+.app .parent-workspace .pack-editor .pack-editor-row {background:var(--ui-surface-soft);border-radius:var(--ui-control-radius)}
+.app .parent-workspace .business-observations .business-scope {color:var(--ui-muted);font-size:var(--ui-caption)}
+.app .parent-workspace .business-observations details[open] {padding:var(--ui-space-4);background:var(--ui-surface-soft);border-radius:var(--ui-control-radius)}
+@media(min-width:901px) and (max-height:740px) {
+  .app .ui-activity-nav:has(.ui-progress) {margin-bottom:var(--ui-space-3)}
+  .app .ui-task-heading, .app .quest-question>.ui-task-heading {
+    min-height:80px;padding-block:var(--ui-space-2)
+  }
+  .app.screen-play .ui-task-heading>.mascot.small,.app .ui-task-heading>.collection-art {height:72px}
+  .app .ui-task-heading .ui-task-copy h1 {font-size:var(--ui-section-title)}
+  .app.screen-play .game-page .game-stage,
+  .app.screen-play .game-page.game-extra-listen-first .game-stage.extra-stage {gap:var(--ui-space-4)}
+  .app.screen-play .game-page .game-stage>.game-action-bar {padding-block:var(--ui-space-2)}
+  .app .quest-shell .quest-review-card .quest-review-body {max-height:max(140px,calc(100dvh - 362px))}
+  .app .unified-task:not(.unified-task-learn) .task-card {row-gap:var(--ui-space-4)}
+  .app .unified-task .task-action-row {padding-block:var(--ui-space-2)}
+  .app.screen-play .unified-task:not(.unified-task-learn) .task-picture img {max-height:220px}
+}
+@media(max-width:900px) {
+  .app .ui-task-heading .ui-task-copy h1::after {display:none}
+  .app .ui-task-heading::after {width:172px;right:-22px}
+  .app .ui-task-heading>.collection-art,.app.screen-play .ui-task-heading>.mascot.small {
+    width:90px;height:72px
+  }
+  .app .ui-task-heading .game-flip-track {max-width:35%}
+  .app .parent-workspace .parent-options[open] .parent-option-fields {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:700px) {
+  .app .ui-activity-nav:has(.ui-progress) {gap:var(--ui-space-2);margin-bottom:var(--ui-space-4)}
+  .app .ui-activity-nav .ui-progress-summary {font-size:var(--ui-caption)}
+  .app .ui-activity-nav .ui-progress-summary strong {font-size:18px}
+  .app .ui-task-heading,.app .quest-question>.ui-task-heading {
+    min-height:88px;padding-block:var(--ui-space-4);gap:var(--ui-space-2);flex-wrap:wrap
+  }
+  .app .ui-task-heading .ui-task-copy {flex:1 0 65%}
+  .app .ui-task-heading .ui-task-copy h1 {font-size:var(--ui-section-title);text-wrap:pretty}
+  .app .ui-task-heading .ui-task-guide {gap:var(--ui-space-2)}
+  .app .ui-task-heading .ui-task-guide p {font-size:var(--ui-body);line-height:1.45}
+  .app .ui-task-heading>.collection-art,.app.screen-play .ui-task-heading>.mascot.small {
+    width:64px;height:68px;max-width:23%;order:1
+  }
+  .app .ui-task-heading::after {right:-39px}
+  .app .ui-task-heading :is(.lesson-review,.ui-task-state) {order:3}
+  .app .game-page .ui-task-heading .game-flip-track {
+    order:2;flex:1 0 70%;max-width:none;width:auto;justify-content:flex-start;
+    height:auto;min-height:0;gap:var(--ui-space-2)
+  }
+  .app .game-page .game-flip-track .game-mini-card {width:25px;height:28px;font-size:var(--ui-body)}
+  .app.screen-play .game-page .game-stage,.app.screen-play .game-page.game-extra-listen-first .game-stage.extra-stage {
+    gap:var(--ui-space-5)
+  }
+  .app.screen-play .game-page .game-stage>.game-action-bar {padding-block:var(--ui-space-3)}
+  .app.screen-play .game-page:is(.game-flip,.game-supply,.game-extra-listen-first) .game-stage .game-picture-choices {
+    gap:var(--ui-space-2);width:100%
+  }
+  .app.screen-play .game-page .game-picture-choices .game-picture,
+  .app .unified-task .task-picture-choices button {
+    padding:var(--ui-space-1);border-radius:var(--ui-control-radius)
+  }
+  .app.screen-play .game-page .game-stage .game-flip-card {font-size:18px;min-height:var(--ui-primary-height);padding-block:var(--ui-space-2)}
+  .app .unified-task .task-action-row .task-action-bar {gap:var(--ui-space-2)}
+  .app .unified-task .task-action-bar .task-feedback {flex-basis:100%}
+  .app .unified-task .task-action-bar .task-primary-slot,.app .unified-task .task-action-bar .task-secondary-slot {flex:1 1 auto}
+  .app .unified-task .task-action-bar .task-primary-slot>button {min-width:0;flex:auto}
+  .app .unified-task .task-audio-cue svg {width:68px;height:68px;padding:var(--ui-space-4)}
+  .app.screen-play .unified-task:not(.unified-task-learn) .task-picture img {max-height:min(33dvh,238px)}
+  .app .quest-shell .quest-question.quest-instruction-intro {grid-template-columns:minmax(0,1fr)}
+  .app .quest-instruction-intro .quest-intro-art {height:128px}
+  .app .quest-instruction-intro .quest-intro-art .collection-art {width:142px;height:112px}
+  .app .quest-intro-copy .quest-instruction-symbol {display:none}
+  .app .quest-intro-copy .quest-example {padding:var(--ui-space-3);font-size:var(--ui-body);gap:var(--ui-space-2)}
+  .app .quest-shell .quest-intro-copy h1 {font-size:var(--ui-task-title)}
+  .app .quest-intro-copy .quest-instruction-actions {width:100%;flex-wrap:wrap}
+  .app .quest-intro-copy .quest-instruction-actions .quest-primary {width:100%;max-width:none;padding:var(--ui-space-3)}
+  .app .growth-reward .reward-main-card .reward-focused-hero {padding:var(--ui-space-4)}
+  .app .growth-reward .reward-main-card .reward-focused-hero {grid-template-columns:minmax(0,1fr) 64px}
+  .app .growth-reward .reward-main-card .reward-focused-hero h1 {font-size:var(--ui-section-title);text-wrap:balance}
+  .app .growth-reward .reward-main-card .reward-focused-hero .reward-companion {width:64px;height:84px;max-width:100%}
+  .app .parent-workspace .parent-preferences .setting-fields {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2)}
+  .app .parent-workspace .setting-fields .learning-strategy-setting {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2)}
+  .app .parent-workspace .setting-fields .learning-strategy-setting :is(small,select) {grid-column:1;grid-row:auto}
+  .app .parent-workspace .setting-fields>.number-setting {flex-direction:row;align-items:center;padding:var(--ui-space-3)}
+  .app .parent-workspace .parent-panel .word-archive-filters {padding:var(--ui-space-3)}
+  .app .parent-workspace .parent-options[open] .parent-option-fields {padding:var(--ui-space-3)}
+  .app .parent-workspace .parent-options[open] .number-setting {flex-wrap:wrap}
+  .app .parent-workspace-content .ui-page-title h1::after {display:none}
+  .app dialog.task-help-dialog .task-help-header .mascot.small {width:48px;height:48px}
+  .modal-backdrop {padding:var(--ui-gutter)}
+}
+@media(forced-colors:active) {
+  .app .parent-workspace .parent-preferences .switch-setting input[type=checkbox] {appearance:auto}
+  .app .parent-workspace .parent-preferences .switch-setting input::before {display:none}
+}
+.app .lesson-practice .recall-stage-label,.app .lesson-practice .recall-stage-label span {color:var(--ui-muted)}
+.app .unified-task .task-sound-option small:empty {display:none}
+.app .unified-task .task-sound-option small {color:inherit;text-decoration:none}
+.app .unified-task .task-sound-options .task-sound-option .task-sound-symbol {display:grid;place-items:center}
+@media(min-width:901px) and (min-height:760px) {
+  .app .ext-tile-grid:has(>.ext-tile:nth-child(2)):not(:has(>.ext-tile:nth-child(5)))>.ext-tile {
+    width:clamp(148px,13vw,192px);height:clamp(148px,13vw,192px);
+  }
+}
+@media(max-width:700px) {
+  .app .unified-task .task-sound-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2)}
+  .app .unified-task .task-sound-options .task-sound-option {
+    flex-direction:column;justify-content:flex-start;align-items:center;
+    min-width:0;gap:var(--ui-space-2);padding:var(--ui-space-3) 0
+  }
+  .app .unified-task .task-sound-option strong {font-size:var(--ui-body);white-space:nowrap;flex:none}
+  .app .unified-task .task-sound-option small {font-size:var(--ui-caption)}
+  .app .unified-task .task-sound-option .task-sound-symbol {width:40px;height:40px}
+  .app.screen-play .unified-task-sound .task-picture img {max-height:clamp(120px,25dvh,205px)}
+  .app .unified-task .task-card .task-picture-choices:has(>button:nth-child(3):last-child) {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2)
+  }
+  .app .unified-task .task-card .task-picture-choices>button:nth-child(3):last-child {
+    width:100%;grid-column:auto;justify-self:stretch
+  }
+  .app .unified-task .task-card .task-audio-cue {flex-direction:row;gap:var(--ui-space-4);min-height:120px}
+  .app .unified-task .task-card .task-word-cue {min-height:120px}
+}
+/* Cards with three options share one image baseline. The letters are labels,
+   not separate answers. Other counts can flow into another row. */
+.app .quest-question[data-answer=look] .quest-picture-choices {
+  margin:0 auto;gap:var(--ui-space-3);min-width:0;
+  grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.app .quest-question .quest-picture-choices>button {
+  min-width:0;display:grid;grid-template-rows:auto auto;justify-items:center;
+  align-content:center;gap:var(--ui-space-2);padding:var(--ui-space-2);
+  border:2px solid var(--ui-line);border-radius:var(--ui-control-radius);box-shadow:var(--ui-shadow)
+}
+.app .quest-picture-choices>button img {
+  display:block;min-width:0;width:100%;height:auto;aspect-ratio:1;
+  object-fit:contain;border-radius:var(--ui-field-radius)
+}
+.app .quest-question .quest-picture-choices>button>span {
+  width:28px;height:28px;margin:0;font:750 var(--ui-body)/1 var(--ui-number);
+  color:var(--ui-accent-edge);background:var(--ui-accent-soft);border-radius:var(--ui-pill)
+}
+.app .quest-question .quest-picture-choices>button:hover:enabled,
+.app .quest-question .quest-meaning-options button:hover:enabled {
+  border-color:var(--ui-cobalt);box-shadow:var(--ui-lift);background:var(--ui-surface)
+}
+.app .quest-question .quest-meaning-options button {
+  border-radius:var(--ui-control-radius);color:var(--ui-ink);font-size:18px;box-shadow:var(--ui-shadow)
+}
+.app .quest-question .quest-meaning-options button[lang=en] {
+  font:700 var(--ui-section-title)/1.3 var(--ui-word-font);overflow-wrap:anywhere
+}
+.app .game-page .ext-record-placeholder,.app .game-page .ext-clue-steps>span {color:var(--ui-muted)}
+.app.screen-play .game-page.batch-route .game-stage .batch-route {
+  width:min(100%,300px);height:auto;aspect-ratio:1;grid-template-rows:repeat(5,minmax(0,1fr));
+}
+.app .game-page .batch-route .batch-route-tile {min-height:0;min-width:0}
+@media(max-width:400px){
+  .app.screen-play .game-page.batch-route .game-stage {gap:var(--ui-space-3)}
+  .app.screen-play .game-page.batch-route .game-stage .batch-route {gap:3px}
+}
+.app .game-page .ext-clue-steps {gap:var(--ui-space-3)}
+.app .game-page .ext-clue-steps>span {
+  padding:var(--ui-space-2) var(--ui-space-4);border-radius:var(--ui-field-radius);background:var(--ui-surface-soft)
+}
+.app .game-page .ext-clue-steps>.is-ready {background:var(--ui-mint);color:var(--ui-success)}
+.app .entry-waiting {
+  display:grid;align-items:center;min-height:100svh;padding-block:var(--ui-gutter)
+}
+.app .waiting-card {
+  display:grid;align-items:center;grid-template-columns:34% minmax(0,1fr);overflow:clip;
+  column-gap:var(--ui-panel-padding);row-gap:var(--ui-space-3);padding-left:0;
+  width:min(800px,calc(100% - 2 * var(--ui-gutter)))
+}
+.app .waiting-card .entry-waiting-character {
+  display:grid;place-items:center;grid-row:1/4;align-self:stretch;
+  width:100%;height:auto;margin:calc(-1 * var(--ui-panel-padding)) 0;
+  background:var(--ui-orbit),var(--ui-spotlight)
+}
+.app .waiting-card .entry-waiting-character::before {display:none}
+.app .waiting-card .entry-waiting-character .mascot {
+  height:clamp(168px,26dvh,246px);width:100%;object-fit:contain;padding:var(--ui-space-3)
+}
+.app .waiting-card h1 {font:800 var(--ui-task-title)/1.4 var(--ui-display);margin:0;color:var(--ui-ink)}
+.app .waiting-card p {margin:0;font-size:var(--ui-body);line-height:1.6;text-wrap:balance}
+.app .waiting-card .ui-action-bar {margin-top:var(--ui-space-2)}
+.app .waiting-card .ui-action-controls {margin-inline:0}
+@media(min-width:801px){
+  .app .quest-shell .quest-question[data-answer=look] {max-width:none}
+  .app .quest-shell .quest-question[data-answer=look] .quest-question-body {
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr);
+  }
+  .app .quest-question[data-answer=look] .quest-word {min-height:190px}
+  .app .quest-question[data-answer=meaning] .quest-question-body {
+    grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)
+  }
+  .app .quest-question[data-answer=meaning] .quest-meaning-options {grid-template-columns:minmax(0,1fr)}
+  .app .quest-question[data-answer=meaning] .quest-meaning-options button {min-height:var(--ui-primary-height)}
+  .app .quest-question[data-answer=select-word] .quest-meaning-options {
+    max-width:none;grid-template-columns:repeat(auto-fit,minmax(172px,1fr))
+  }
+}
+@media(max-width:700px){
+  .app .quest-question[data-answer=look] .quest-picture-choices {gap:var(--ui-space-2)}
+  .app .quest-question .quest-picture-choices>button {padding:var(--ui-space-1);border-radius:var(--ui-field-radius)}
+  .app .waiting-card {
+    grid-template-columns:minmax(0,1fr);padding-left:var(--ui-panel-padding);text-align:center
+  }
+  .app .waiting-card .entry-waiting-character {
+    grid-row:auto;width:auto;margin:calc(-1 * var(--ui-panel-padding)) calc(-1 * var(--ui-panel-padding)) var(--ui-space-3)
+  }
+  .app .waiting-card .ui-action-controls {width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3)}
+  .app .waiting-card .ui-action-controls button {width:100%;justify-content:center}
+}

@@ -2,7 +2,7 @@ import {formalDimensionEvidence,conclusiveAssessment} from './formal-mastery.ts'
 import type { AssessmentData, AssessmentDimension, AssessmentAttempt, BadgeAward, GrowthSummary, LearningAttempt, LearningSession, Word } from './contracts.ts';
 import { assessmentDay, assessmentDimensions } from './assessment.ts';
 import { buildBadges } from './badge-catalog.ts';
-import { currentAssessmentAttempts, currentWordAttempt } from './learning-evidence.ts';
+import { assessmentEvidenceSource,currentAssessmentAttempts, currentWordAttempt } from './learning-evidence.ts';
 
 type GrowthData = AssessmentData & { words: Word[]; attempts: LearningAttempt[]; sessions: LearningSession[]; badgeAwards?: BadgeAward[] };
 const DAY = 86_400_000;
@@ -19,10 +19,11 @@ export function childGrowth(data: GrowthData, now = new Date()): GrowthSummary {
   const wordMap = new Map(data.words.map(word => [word.id, word]));
   const sessions = new Map(data.sessions.map(session => [session.id, session]));
   const learning = data.attempts.filter(attempt => wordMap.has(attempt.wordId) && validTime(attempt.createdAt) && sessions.get(attempt.sessionId)?.wordIds.includes(attempt.wordId));
-  const assessmentItems = new Map((data.assessments ?? []).flatMap(session => session.items.map(item => [`${session.id}:${item.id}`, item] as const)));
+  const assessmentItems = new Map((data.assessments ?? []).flatMap(session => session.items.map(item => [`${session.id}:${item.id}`, {session,item}] as const)));
   const assessmentAttempts = (data.assessmentAttempts ?? []).filter(attempt => {
-    const item = assessmentItems.get(`${attempt.sessionId}:${attempt.itemId}`);
-    return wordMap.has(attempt.wordId) && validTime(attempt.createdAt) && item?.word.id === attempt.wordId && item.word.learningVersion === attempt.learningVersion && item.dimension === attempt.dimension && item.result === attempt.result && (attempt.dimension === 'look' ? attempt.source === 'server' : attempt.source === 'parent');
+    const evidence = assessmentItems.get(`${attempt.sessionId}:${attempt.itemId}`);
+    const item=evidence?.item;
+    return !!evidence&&wordMap.has(attempt.wordId) && validTime(attempt.createdAt) && item?.word.id === attempt.wordId && item.word.learningVersion === attempt.learningVersion && item.dimension === attempt.dimension && item.result === attempt.result && attempt.source===assessmentEvidenceSource(evidence.session,item);
   });
   const days = new Set<string>();
   for (const attempt of learning) days.add(dayOf(attempt.createdAt));

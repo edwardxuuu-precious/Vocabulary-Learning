@@ -1,3 +1,5 @@
+import {saveSystemJudgment} from '../server/challenge-state.ts';
+import {isChoiceQuestion} from '../shared/assessment-meaning.ts';
 import {createPracticeRecordings} from '../server/practice-recordings.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -86,7 +88,7 @@ test('new words wait for the current group, missed directions get practice and a
       assert.equal(agenda().learningGroup?.resumeAssessmentId,assessment.id);
       while(assessmentCurrent(assessment)){
         const item=assessmentCurrent(assessment)!;
-        assessment=item.dimension==='look'
+        assessment=isChoiceQuestion(item)
           ?manager.respond(assessment.id,{itemId:item.id,expectedVersion:0,action:'choose',selectedId:item.word.id})
           :manager.upload(assessment.id,item.id,0,audibleWav(),item.dimension==='zh-en'?2:undefined);
       }
@@ -99,7 +101,12 @@ test('new words wait for the current group, missed directions get practice and a
     assert.equal(agenda().learningGroup?.mastered,0);
     assert.equal(agenda().newWordCount,0);
     assert.equal(recommend().kind,'empty');
-    const verify=(assessment:typeof submitted,read:'correct'|'incorrect')=>manager.review(assessment.id,{items:assessment.items.filter(item=>item.dimension!=='look').map(item=>({itemId:item.id,responseVersion:1,proposalVersion:0,reviewVersion:0,result:item.dimension==='read'?read:'correct'}))});
+    // Feed controlled system verdicts into the planner to exercise both outcomes.
+    const verify=(assessment:typeof submitted,read:'correct'|'incorrect')=>f.store.mutate(data=>{
+      const round=data.assessments!.find(s=>s.id===assessment.id)!;
+      assert.equal(round.oralScoring?.version,1);
+      for(const item of round.items)if(!isChoiceQuestion(item))saveSystemJudgment(data,round,item,{result:item.dimension==='read'?read:'correct',engines:['sense','whisper']},f.now());
+    });
     verify(submitted,'incorrect');
 
     f.advance(1000);

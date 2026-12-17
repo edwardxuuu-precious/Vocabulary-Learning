@@ -1,6 +1,6 @@
 import type { VoiceTone } from '../shared/contracts';
 
-export interface SpeechSegment { text: string; locale: 'zh-CN' | 'en-US'; tone?: VoiceTone; cacheOnly?: boolean; allowLocalFallback?: boolean }
+export interface SpeechSegment { text: string; locale: 'zh-CN' | 'en-US'; tone?: VoiceTone; cacheOnly?: boolean; allowLocalFallback?: boolean; teachingWord?:boolean }
 export interface SpeechAsset { mode: 'api' | 'local'; audioUrl?: string; preset?: 'nova' }
 export interface SpeechState { speaking: boolean; localMode: boolean; currentText: string; message: string; progress?: number }
 export interface PlaybackContext { signal: AbortSignal; onStart: () => void; onProgress?: (progress:number) => void }

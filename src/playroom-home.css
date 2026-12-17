@@ -1,0 +1,247 @@
+/* One uninterrupted scene. The cards meet the base floor at the bottom. */
+.app.screen-home {
+  min-height:100svh;
+  background:var(--ui-paper);
+}
+.playroom-home {
+  min-height:100svh;
+  --landscape:var(--ui-hero-shell);
+  --ledge:clamp(44px,6svh,84px);
+  --art-width:min(100vw,1700px,max(200svh,1120px));
+  font:var(--ui-body)/1.5 var(--ui-font);
+  color:var(--ui-night);
+  padding-bottom:var(--ui-space-10);
+  background:radial-gradient(ellipse at 60% 65%,#d6e5ff,transparent 65%);
+}
+.playroom-scenery {
+  position:relative;
+  isolation:isolate;
+  background:var(--ui-night);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  min-height:clamp(488px,73svh,790px);
+  padding-bottom:var(--ledge);
+}
+.playroom-scenery::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  background:
+    linear-gradient(180deg,#0d1b3866,transparent 29%,transparent 68%,#0b1e4180 99%),
+    linear-gradient(96deg,#0c1d43 2%,#112a5ded 20%,#143474ba 32%,#1d46901f 51%,transparent 58%),
+    var(--courtyard) 50% 66%/cover no-repeat;
+  width:var(--art-width);
+  margin:auto;
+}
+.playroom-scenery::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:radial-gradient(#b2d6ff6b 1.1px,transparent 1.3px) 0 0/9px 9px;
+  mask-image:radial-gradient(ellipse 32% 68% at 0 100%,black,transparent);
+  z-index:-1;
+}
+.playroom-home .playroom-mast,.playroom-hero,.playroom-links {
+  width:var(--landscape);
+  margin-inline:auto;
+}
+.playroom-home .playroom-mast {
+  min-height:clamp(76px,10svh,108px);
+}
+.playroom-home .ui-brand {
+  color:white;
+  font:850 23px/1.2 var(--ui-display);
+  letter-spacing:.02em;
+}
+.playroom-home .ui-brand img {width:44px;height:44px;filter:drop-shadow(0 3px 6px #06143540)}
+.app .playroom-home .playroom-mast .ui-secondary {
+  background:#101e3c9e;
+  color:white;
+  border-color:#ffffff4f;
+  backdrop-filter:blur(15px);
+  padding-inline:18px;
+  gap:8px;
+  font-size:15px;
+}
+.app .playroom-home .playroom-mast .ui-secondary:hover {background:var(--ui-night)}
+.playroom-hero {flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:22px 0 52px}
+.playroom-hero h1 {
+  position:relative;
+  margin:0 0 clamp(30px,4.5svh,58px);
+  font:950 clamp(66px,6.9vw,105px)/1.13 var(--ui-display);
+  color:white;
+  letter-spacing:-.04em;
+  transform:skew(-6deg) rotate(-2deg);
+  text-shadow:0 .07em 0 #0615334a;
+}
+.playroom-hero h1::before {
+  content:"";
+  position:absolute;
+  width:.94em;
+  height:.38em;
+  top:.32em;
+  left:2.18em;
+  transform:skew(-24deg);
+  background:linear-gradient(90deg,#ffda64 0 27%,transparent 27% 36%,#ffda64a1 36% 63%,transparent 63% 72%,#ffda6445 72% 99%,transparent 99%);
+}
+.playroom-hero h1 span {
+  display:inline-block;
+  background:linear-gradient(178deg,#fff292 10%,#ffcc36 64%,#ffac17);
+  background-clip:text;
+  color:transparent;
+  text-shadow:none;
+  filter:drop-shadow(0 .065em #091a3f59);
+}
+.playroom-actions {display:flex;align-items:center;gap:var(--ui-space-4)}
+.app .playroom-actions .ui-primary {
+  min-height:var(--ui-hero-height);
+  gap:28px;
+  padding:10px 14px 10px 32px;
+  border-radius:var(--ui-pill);
+  font:800 22px/1.4 var(--ui-display);
+  letter-spacing:.02em;
+  background:var(--ui-hero-action);
+  box-shadow:var(--ui-hero-shadow);
+  color:var(--ui-night);
+}
+.app .playroom-actions .ui-primary svg {
+  width:42px;height:42px;padding:9px;
+  color:white;background:var(--ui-night);border-radius:50%;
+}
+.app .playroom-actions .ui-secondary {
+  min-height:60px;
+  padding-inline:22px;
+  font:700 18px/1.35 var(--ui-display);
+  color:white;
+  border-radius:var(--ui-pill);
+  border-color:#ffffff73;
+  background:#1225529e;
+  backdrop-filter:blur(12px);
+}
+.app .playroom-actions .ui-secondary:hover {background:#1d386b;color:white}
+.app .playroom-actions .ui-primary:hover:enabled {filter:brightness(1.07)}
+.app .playroom-scenery button:focus-visible {outline-color:white}
+.playroom-links {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(18px,1.7vw,28px);
+  position:relative;
+  margin-top:calc(-1 * var(--ledge));
+}
+.playroom-links button {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:center;
+  min-height:clamp(164px,21svh,218px);
+  padding:24px 0 22px clamp(22px,2vw,36px);
+  border-radius:26px;
+  border:1px solid #ffffffda;
+  box-shadow:0 3px 0 var(--rim),0 14px 34px #16397616,inset 0 1px 0 white;
+  text-align:start;
+  color:var(--ui-night);
+  background:linear-gradient(115deg,var(--tile-light) 14%,var(--tile-base));
+  transition:box-shadow var(--ui-ease),transform var(--ui-ease);
+}
+.playroom-links [data-kind=test]{--tile-light:#e6f5ff;--tile-base:var(--ui-tile-test);--rim:#83b7ee;--detail:#2a5480}
+.playroom-links [data-kind=library]{--tile-light:#f2edff;--tile-base:var(--ui-tile-library);--rim:#b29fea;--detail:#514283}
+.playroom-links [data-kind=growth]{--tile-light:#fff6d4;--tile-base:var(--ui-tile-growth);--rim:#f4bf50;--detail:#79501b}
+.playroom-links button::before,.playroom-links button::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+}
+.playroom-links button::before {
+  background:repeating-radial-gradient(circle at 86% 111%,transparent 0 79px,#ffffff70 80px 81px,transparent 82px 99px,#ffffff36 100px 119px);
+}
+.playroom-links button::after {
+  background:radial-gradient(white 1.25px,transparent 1.4px) 0 0/8px 8px;
+  mask-image:radial-gradient(ellipse 44% 82% at 100% 15%,black,transparent);
+}
+.destination-text {display:flex;flex-direction:column;width:49%;gap:8px;z-index:1}
+.destination-text strong {font:850 clamp(23px,2vw,30px)/1.2 var(--ui-display);letter-spacing:-.025em}
+.destination-text small {font:550 clamp(14px,1.12vw,17px)/1.5 var(--ui-font);color:var(--detail);text-wrap:balance}
+.destination-text svg {margin-top:12px;background:#ffffffbd;border-radius:50%;padding:7px;width:36px;height:36px}
+.playroom-links .collection-art {position:absolute;width:49%;right:2%;height:90%;bottom:7%}
+@media(forced-colors:active){
+  .playroom-hero h1 span {color:CanvasText;filter:none}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .playroom-links button:hover:enabled {transform:translateY(-4px);box-shadow:0 4px 0 var(--rim),0 16px 36px #16397626}
+  .playroom-links button:hover:enabled .collection-art {transform:translateY(-4px) rotate(-4deg)}
+}
+@media(min-width:1701px), (min-aspect-ratio:2/1) and (min-width:1121px) {
+  .playroom-scenery::before {mask-image:linear-gradient(90deg,transparent,#000 9%,#000 87%,transparent)}
+}
+@media(min-width:761px) and (max-height:720px) {
+  .playroom-scenery {min-height:clamp(432px,75svh,518px)}
+  .playroom-hero {padding:16px 0 40px}
+  .playroom-hero h1 {font-size:clamp(58px,5vw,74px);margin-bottom:28px}
+  .app .playroom-actions .ui-primary {min-height:56px;font-size:19px;padding:8px 12px 8px 28px}
+  .app .playroom-actions .ui-primary svg {width:36px;height:36px;padding:7px}
+  .playroom-links button {min-height:142px;padding-block:16px}
+  .destination-text svg {margin-top:4px;width:30px;height:30px;padding:6px}
+  .playroom-links .collection-pair {width:min(84%,136px)}
+}
+@media(max-width:1080px) {
+  .playroom-home {--landscape:92vw}
+  .playroom-scenery {min-height:clamp(418px,57vw,558px)}
+  .playroom-hero h1 {font-size:7.6vw}
+  .playroom-hero {padding-left:12px}
+  .app .playroom-actions .ui-primary {min-height:56px;font-size:18px;gap:14px;padding:8px 10px 8px 22px}
+  .app .playroom-actions .ui-primary svg {width:36px;height:36px;padding:7px}
+  .app .playroom-actions .ui-secondary {font-size:16px;min-height:52px;padding-inline:16px}
+  .playroom-links {gap:14px}
+  .playroom-links button {padding:18px;border-radius:20px;min-height:156px}
+  .playroom-links .collection-art {width:46%;right:1%}
+  .destination-text {width:62%}
+  .destination-text strong {font-size:21px}
+  .destination-text small {max-width:9em}
+}
+@media(min-width:701px) and (max-width:880px) {
+  .app .playroom-actions:has(.ui-secondary) {gap:10px;flex-direction:column;align-items:stretch}
+  .playroom-links button {padding-inline:12px}
+  .playroom-links .collection-art {width:42%;right:2%;bottom:8%}
+  .destination-text strong {font-size:19px}
+  .playroom-links {gap:10px}
+}
+@media(max-width:700px) {
+  .playroom-home {--ledge:26px;--landscape:calc(100% - 2 * var(--ui-gutter));padding-bottom:22px}
+  .playroom-home .playroom-mast {min-height:66px}
+  .playroom-home .ui-brand {font-size:18px;gap:6px}
+  .playroom-home .playroom-scenery::after {opacity:.3}
+  .playroom-home .ui-brand img {width:34px;height:34px}
+  .app .playroom-home .playroom-mast .ui-secondary {padding-inline:12px;gap:4px;font-size:14px}
+  .playroom-scenery {min-height:clamp(398px,129vw,600px)}
+  .playroom-scenery::before {
+    background:
+      linear-gradient(180deg,#10214c 0%,#143770da 17%,transparent 48%,transparent 66%,#1b356e99 93%,#162e62),
+      var(--courtyard-portrait) center calc(80% + clamp(-42px, 25vw - 128px, -4px))/cover;
+  }
+  .playroom-hero {justify-content:space-between;align-items:center;padding:10px 0 30px}
+  .playroom-hero h1 {font-size:clamp(38px,11.6vw,62px);line-height:1.3;letter-spacing:-.06em}
+  .playroom-hero h1 br,.playroom-hero h1::before {display:none}
+  .app .playroom-actions {gap:8px}
+  .app .playroom-actions .ui-primary {gap:18px;min-height:56px;font-size:19px;padding-inline:24px 10px}
+  .app .playroom-actions:has(.ui-secondary) .ui-primary {font-size:16px;min-height:50px;gap:10px;padding-inline:16px 8px}
+  .app .playroom-actions:has(.ui-secondary) .ui-primary svg {width:32px;height:32px;padding:6px}
+  .app .playroom-actions:has(.ui-secondary) .ui-secondary {min-height:50px;padding-inline:12px}
+  .playroom-links {grid-template-columns:1fr;gap:14px}
+  .playroom-links button {min-height:clamp(84px,11svh,112px);padding:12px 20px}
+  .destination-text {width:58%;gap:3px}
+  .destination-text small {max-width:none}
+  .destination-text svg {position:absolute;right:14px;top:calc(50% - 14px);padding:5px;width:28px;height:28px}
+  .playroom-links .collection-art {width:clamp(88px,27vw,122px);height:100%;right:15%;bottom:4%}
+  .playroom-links .collection-pair {width:clamp(65px,9.2svh,84px)}
+}
+@media(max-width:360px) {
+  .playroom-home .ui-brand {font-size:16px;gap:5px}
+  .playroom-links {gap:10px}
+  .playroom-links button {min-height:72px;padding-block:9px}
+  .playroom-scenery {min-height:min(128vw,442px)}
+  .playroom-hero {padding-top:6px}
+  .playroom-hero h1 {font-size:36px}
+  .playroom-links button {padding-inline:14px}
+  .playroom-links .collection-art {right:14%}
+  .destination-text strong {font-size:19px}
+}

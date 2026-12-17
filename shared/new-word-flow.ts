@@ -16,6 +16,33 @@ export function protectNewWordRecallGap(tasks:LearningTask[],activities:Learning
   });
 }
 
+/** Only freeze a fresh recall if the child has done two activities that did not expose its answer. */
+export function spacedNewWordRecalls(tasks:LearningTask[],activities:LearningActivity[]) {
+  const fresh=new Set(tasks.filter(task=>task.mode==='new').map(task=>task.wordId));
+  const waiting=activities.filter(a=>a.step==='recall'&&fresh.has(a.wordId));
+  const lessons=activities.filter(a=>!waiting.includes(a));
+  const result:LearningActivity[]=[];
+  const lastLesson=new Map(lessons.map((a,i)=>[a.wordId,i]));
+  const exposes=(a:LearningActivity,target:LearningActivity)=>{
+    const term=target.word.term.toLowerCase();
+    return [a.word,...a.choices,...(a.targets??[]),...(a.cueWord?[a.cueWord]:[])]
+      .some(w=>w.id===target.wordId||w.term.toLowerCase()===term)||!!a.material?.wordIds.includes(target.wordId);
+  };
+  for(const [index,lesson] of lessons.entries()){
+    result.push(lesson);
+    // Preserve paired boards as an uninterrupted interaction.
+    if(lesson.groupId&&lessons[index+1]?.groupId===lesson.groupId)continue;
+    for(let i=0;i<waiting.length;){
+      const recall=waiting[i];
+      const gap=result.slice(-2);
+      if((lastLesson.get(recall.wordId)??Infinity)>index||new Set(gap.map(a=>a.word.term.toLowerCase())).size<2||gap.some(a=>exposes(a,recall))){i++;continue;}
+      result.push(recall);
+      waiting.splice(i,1);
+    }
+  }
+  return result;
+}
+
 /** Teaching coverage and sequence, never a mastery score or inferred ability. */
 export function newWordFlowCoverage(session:LearningSession) {
   const activities=session.activities??[];

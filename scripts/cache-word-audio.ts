@@ -7,7 +7,7 @@ import type { AppState, SpeechResponse } from '../shared/contracts.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 if (existsSync(resolve(root, '.env'))) process.loadEnvFile(resolve(root, '.env'));
-const { getCachedSpeech, synthesizeSpeech } = await import('../server/integrations/speech-router.ts');
+const { getCachedSpeech, ttsStatus } = await import('../server/integrations/speech-router.ts');
 const base = 'http://127.0.0.1:8787';
 const dataDir = resolve(root, process.env.PLAYROOM_DATA_DIR ?? 'data');
 const apply = process.argv.includes('--apply');
@@ -16,15 +16,14 @@ if (process.argv.slice(2).some(arg => !['--apply','--include-samples'].includes(
 const stateResponse = await fetch(base + '/api/state', { signal: AbortSignal.timeout(10000) });
 if (!stateResponse.ok) throw new Error('本机应用未就绪。');
 const before = await stateResponse.json() as AppState;
-const nova = before.integrations.tts?.provider === 'nova';
 const packIds = new Set(before.packs.filter(pack => includeSamples || !pack.isSample).map(pack => pack.id));
 const words = [...new Set(before.words.filter(word => packIds.has(word.packId)).map(word => word.term))];
-const input = (text: string) => ({ text, locale: 'en-US' as const, tone: 'clear' as const, dataDir });
+const input = (text: string) => ({ text, locale: 'en-US' as const, tone: 'clear' as const, teachingWord:true, dataDir });
 const rows = await Promise.all(words.map(async text => ({ text, cachedBefore: Boolean(await getCachedSpeech(input(text))) })));
 const missing = rows.filter(row => !row.cachedBefore);
 console.log(JSON.stringify({ words: rows.length, cached: rows.length - missing.length, missing: missing.map(row => row.text), apply }));
 if (apply) {
-  if (missing.length && !(before.integrations.tts ?? before.integrations.speech).configured) throw new Error('云端朗读尚未配置，停止生成。');
+  if (missing.length && !ttsStatus(input(missing[0].text)).configured) throw new Error('英文教学音色尚未配置，停止生成。');
 
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }).replaceAll('-', '');
   const output = resolve(root, 'artifacts', 'word-audio-cache-' + date);
@@ -36,7 +35,7 @@ if (apply) {
   async function request(text: string): Promise<SpeechResponse> {
     const response = await fetch(base + '/api/speech/tts', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, locale: 'en-US', tone: 'clear' }), signal: AbortSignal.timeout(25000),
+      body: JSON.stringify({ text, locale: 'en-US', tone: 'clear', teachingWord:true }), signal: AbortSignal.timeout(25000),
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => ({})) as { code?: string };
@@ -49,7 +48,7 @@ if (apply) {
   try {
     for (const row of rows) {
       let generated = false;
-      if (!row.cachedBefore) generated = !(await (nova ? synthesizeSpeech(input(row.text)) : request(row.text))).cached;
+      if (!row.cachedBefore) generated = !(await request(row.text)).cached;
       // Never issue a supposed verification request until the current exact cache key exists.
       assert.ok(await getCachedSpeech(input(row.text)), '单词缓存未写入：' + row.text);
       const started = performance.now();

@@ -1,0 +1,112 @@
+/* Shared result header. The primary action always precedes the long detail sections. */
+.ui-result-banner {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) 34%;
+  grid-template-areas:"copy art" "actions art";
+  align-items:center;
+  gap:var(--ui-space-6) var(--ui-space-3);
+  padding:var(--ui-space-8) clamp(24px,4vw,56px);
+  color:var(--ui-surface);
+  overflow:hidden;
+  border-radius:var(--ui-panel-radius);
+  background:var(--ui-spotlight);
+  box-shadow:var(--ui-glow);
+}
+.ui-result-banner::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--ui-dot-pattern);
+  mask-image:linear-gradient(123deg,#0005,transparent 32% 72%,#0008);
+}
+.ui-result-copy {grid-area:copy;min-width:0;align-self:end}
+.ui-result-banner h1 {
+  margin:0;
+  color:var(--ui-surface);
+  font:800 var(--ui-task-title)/1.35 var(--ui-display);
+  letter-spacing:.02em;
+}
+.ui-result-banner h1::after {
+  content:"";display:inline-block;vertical-align:middle;
+  background:linear-gradient(90deg,var(--ui-sun) 27%,transparent 27% 36%,var(--ui-sunlit) 36% 63%,transparent 63% 72%,#ffe38266 72%);
+  transform:skewX(-23deg);width:1.12em;height:.46em;margin-left:.55em;
+}
+.ui-result-copy p {word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;margin:var(--ui-space-2) 0 0;font:650 var(--ui-section-title)/1.4 var(--ui-display)}
+.ui-result-metric {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:0 var(--ui-space-4);
+  margin-top:var(--ui-space-2);font:700 var(--ui-section-title)/1.4 var(--ui-display);
+}
+.ui-result-metric strong {color:var(--ui-surface);font:700 clamp(32px,4vw,52px)/1.1 var(--ui-number);white-space:nowrap}
+.ui-result-metric b {font-size:1.5em;color:var(--ui-sun);font-weight:800}
+.app .ui-result-banner .ui-result-metric small {font:500 var(--ui-body)/1.45 var(--ui-font);color:var(--ui-sky)}
+.ui-result-copy .ui-progress-track {height:8px;margin-top:var(--ui-space-3);width:min(100%,390px);background:#ffffff33}
+.ui-result-copy .ui-progress-track span {background:var(--ui-sun)}
+.ui-result-art {
+  grid-area:art;
+  position:relative;
+  align-self:stretch;
+  display:grid;
+  place-items:center;
+  min-height:218px;
+}
+.ui-result-art::before,.ui-result-art::after {position:absolute;content:"";z-index:-1;pointer-events:none}
+.ui-result-art::before {
+  width:155%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(closest-side,#77d5ffb3,transparent 87%),
+    radial-gradient(closest-side,transparent 55%,#c3eaff50 55.2% 55.8%,transparent 56% 69%,#c3eaff33 69.1% 74%,transparent 74.1% 85%,#c3eaff45 85.2% 85.6%,transparent 86%);
+}
+.ui-result-art::after {
+  bottom:-5%;width:92%;height:16%;border-radius:50%;
+  background:radial-gradient(closest-side,#08183e9e,transparent 88%,#80c7ff99 90%,transparent 95%);
+}
+.ui-result-art img {
+  position:absolute;width:100%;height:106%;object-fit:contain;object-position:center bottom;
+  bottom:1%;filter:drop-shadow(0 10px 12px #06163b50);
+}
+.app .ui-result-banner .ui-action-bar {grid-area:actions;align-self:start}
+.ui-result-banner .ui-action-controls {justify-content:flex-start;margin:0;gap:var(--ui-space-3)}
+.app .ui-result-banner .ui-primary {
+  color:var(--ui-night);background:var(--ui-hero-action);box-shadow:var(--ui-hero-shadow);
+  border-radius:var(--ui-pill);font:800 19px/1.4 var(--ui-display);padding:10px 14px 10px 24px;
+}
+.app .ui-result-banner .ui-primary svg:last-child {
+  width:34px;height:34px;flex:none;padding:6px;
+  border-radius:50%;background:var(--ui-night);color:var(--ui-surface);
+}
+.app .ui-result-banner .ui-secondary {
+  border:1px solid #ffffff80;border-radius:var(--ui-pill);
+  color:var(--ui-surface);background:#12255280;
+}
+.app .ui-result-banner .ui-secondary:hover:enabled {background:var(--ui-night)}
+.app .ui-result-banner .ui-primary:hover:enabled {filter:brightness(1.07)}
+.app .ui-result-banner button:focus-visible {outline-color:var(--ui-surface)}
+@media(min-width:701px) and (max-height:720px){
+  .ui-result-banner {padding-block:var(--ui-space-5);row-gap:var(--ui-space-4)}
+  .ui-result-art {min-height:178px}
+  .ui-result-art img {height:104%}
+  .ui-result-metric strong {font-size:40px}
+}
+@media(max-width:700px){
+  .ui-result-banner {
+    grid-template-columns:minmax(0,1fr) 32%;
+    grid-template-areas:"copy art" "actions actions";
+    padding:var(--ui-space-5);row-gap:var(--ui-space-5);
+  }
+  .ui-result-banner h1 {font-size:var(--ui-section-title)}
+  .ui-result-banner h1::after {display:none}
+  .ui-result-copy {align-self:center}
+  .ui-result-metric {font-size:var(--ui-body);column-gap:var(--ui-space-2)}
+  .app .ui-result-banner .ui-result-metric small {width:100%;font-size:var(--ui-caption)}
+  .ui-result-art {min-height:124px}
+  .ui-result-art img {height:100%;width:112%}
+  .ui-result-banner .ui-action-controls {width:100%;gap:var(--ui-space-2)}
+  .app .ui-result-banner .ui-primary {flex:1 1 auto;padding:8px 10px 8px 16px;font-size:var(--ui-body);min-height:var(--ui-control-height);gap:8px}
+  .app .ui-result-banner .ui-primary svg:last-child {width:28px;height:28px}
+  .app .ui-result-banner .ui-secondary {padding-inline:14px}
+}
+@media(max-width:360px){
+  .ui-result-banner {padding:var(--ui-space-4);grid-template-columns:minmax(0,1fr) 29%;column-gap:4px}
+  .ui-result-metric strong {font-size:28px}
+  .ui-result-art img {width:116%;position:absolute}
+  .app .ui-result-banner .ui-secondary {padding-inline:10px;font-size:var(--ui-caption)}
+}

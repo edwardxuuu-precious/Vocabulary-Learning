@@ -1,0 +1,164 @@
+/* Reading and touch targets inside expanded child views, including portal dialogs. */
+.companion-portrait .companion-faction,.companion-portrait .companion-english-name,.companion-portrait .companion-more summary,
+.companion-portrait .companion-animation-locked p,.companion-portrait .companion-portrait-nav :is(button,span),
+.badge-detail :is(.badge-detail-close,.badge-detail-serial,.badge-progress-label,.badge-detail-incentive strong),
+.app .growth-page .badge-pagination button {
+  color:var(--ui-muted);font-size:var(--ui-body);line-height:1.55;
+}
+.companion-portrait .companion-faction {background:var(--ui-accent-soft);color:var(--ui-accent-edge);font-size:var(--ui-caption)}
+.companion-portrait .companion-more summary {color:var(--ui-accent-edge);font-weight:700}
+.companion-portrait .companion-biography p {margin:0 0 var(--ui-space-3);color:var(--ui-ink);font-size:var(--ui-body);line-height:1.75}
+.companion-portrait .companion-portrait-nav button:enabled {background:var(--ui-accent-soft);color:var(--ui-accent-edge)}
+.modal.badge-detail .badge-detail-close {font-size:24px;min-width:var(--ui-touch);min-height:var(--ui-touch)}
+.modal.badge-detail .badge-detail-serial {font-size:var(--ui-caption);letter-spacing:.04em}
+.app .growth-page :is(.growth-stats span,.growth-skill-counts span,.growth-word-copy span,.growth-word-copy small,.growth-weekdays span){
+  font-size:var(--ui-caption);color:var(--ui-muted);line-height:1.5;
+}
+.app .growth-page .growth-days {gap:var(--ui-space-2)}
+.app .growth-page .growth-days>[role=listitem] {min-height:60px;height:auto;gap:var(--ui-space-1);padding:var(--ui-space-2) 0}
+.app .growth-page .growth-days>[role=listitem] small {color:var(--ui-muted);font:600 var(--ui-caption)/1.3 var(--ui-number)}
+.app .growth-page .growth-days>[role=listitem].is-done {background:var(--ui-mint);color:var(--ui-success)}
+.app .growth-page .growth-days>[role=listitem].is-done :is(small,strong) {color:var(--ui-success)}
+.app .growth-page .growth-days>[role=listitem].is-today {border:2px solid var(--ui-accent)}
+.app .growth-page .growth-word-list {grid-template-columns:1fr;gap:var(--ui-space-3)}
+.app .growth-page .growth-word-card summary {min-height:84px;padding:var(--ui-space-3) var(--ui-space-4)}
+.app .growth-page .growth-word-card summary img {object-fit:contain}
+.app .growth-page .growth-word-card[open] {border-color:var(--ui-line);box-shadow:var(--ui-shadow)}
+.app .growth-page .growth-word-copy {display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,2fr) auto;gap:var(--ui-space-4);align-items:center;flex:1;overflow-wrap:anywhere}
+.app .growth-page .growth-word-copy small {background:var(--ui-surface-soft)}
+.app .growth-page .growth-word-copy small.is-verified {color:var(--ui-success);background:var(--ui-mint)}
+.app .growth-page .growth-word-skills {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:var(--ui-space-4);gap:var(--ui-space-3)}
+.app .growth-page .growth-word-skills>span {background:var(--ui-paper);color:var(--ui-ink);gap:var(--ui-space-2);padding:var(--ui-space-3)}
+.app .growth-page .growth-word-skills>span span {font-size:var(--ui-caption);color:var(--ui-muted)}
+.app .growth-page .growth-word-skills>span strong {font-size:var(--ui-body);color:var(--ui-ink)}
+.app .growth-page .growth-word-skills>span.is-passed {background:var(--ui-mint)}
+.app .growth-page .growth-word-skills>span.is-passed :is(strong,span) {color:var(--ui-success)}
+.app .growth-page .growth-section-heading {flex-wrap:wrap;gap:var(--ui-space-2)}
+.app .quest-shell .quest-history-details>summary span {color:var(--ui-accent-edge);font-size:var(--ui-body)}
+.app .word-picker :is(.picker-meaning,.picker-bulk-actions span,.picker-pagination span,.hub-text-button,.book-game-scope label,.book-game-locked summary,.book-game-locked span){
+  font-size:var(--ui-caption);color:var(--ui-muted);
+}
+.app .word-picker .picker-card img {object-fit:contain}
+.app .word-picker .picker-card .picker-check {color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .word-picker .picker-card[aria-pressed=true] .picker-check {background:var(--ui-accent);color:var(--ui-surface)}
+.app .book-practice .book-practice-card {display:grid;grid-template-columns:minmax(0,1fr) auto;padding:var(--ui-space-4) 0 0;gap:var(--ui-space-3);align-items:center;border:0;box-shadow:none;background:transparent}
+.app .book-practice .book-practice-heading {grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;color:var(--ui-muted);font-size:var(--ui-body)}
+.app .book-practice-heading strong {color:var(--ui-ink)}
+.app .book-practice-pictures {display:flex;gap:var(--ui-space-2);margin:0}
+.app .book-practice-pictures span {width:clamp(48px,4vw,64px);height:clamp(48px,4vw,64px);flex:0 1 auto}
+.app .book-practice .book-practice-pictures img {width:100%;height:100%;object-fit:contain;border-radius:var(--ui-field-radius)}
+.app .book-practice-card :is(.book-practice-status,.book-practice-pending) {grid-column:1/-1}
+.app .book-game-featured .book-game-random {
+  isolation:isolate;position:relative;display:flex;align-items:center;min-height:210px;
+  padding:var(--ui-space-6) 34% var(--ui-space-6) var(--ui-space-8);
+  overflow:hidden;background:var(--ui-spotlight);box-shadow:var(--ui-glow);border-radius:var(--ui-panel-radius);border:0;
+}
+.app .book-game-featured .book-game-random::before {position:absolute;content:"";inset:0;z-index:-1;background:var(--ui-dot-pattern);mask-image:linear-gradient(100deg,#0003,transparent 50%,#0006)}
+.app .book-game-random .album-portrait {position:absolute;right:6%;top:6%;width:28%;height:88%;display:grid;place-items:center;isolation:isolate}
+.app .book-game-random .album-portrait img {object-fit:contain;width:100%;height:100%;position:absolute}
+.app .book-game-random .album-portrait::before {content:"";position:absolute;width:145%;aspect-ratio:1;background:radial-gradient(closest-side,#6ebaf888,transparent 92%);border-radius:50%}
+.app .book-game-featured .book-game-random h2 {color:var(--ui-surface);font-size:var(--ui-task-title)}
+.app .book-game-featured .book-game-random p {color:var(--ui-sky);font-size:var(--ui-body)}
+.app .book-game-featured .book-game-random .hub-start {background:var(--ui-hero-action);color:var(--ui-night);box-shadow:var(--ui-hero-shadow);border-radius:var(--ui-pill)}
+.app .book-game-featured .book-game-random .hub-start span {color:var(--ui-night)}
+.app .word-picker .book-game-locked summary {min-height:var(--ui-control-height);font-size:var(--ui-body);color:var(--ui-accent-edge)}
+.app .word-picker .book-game-locked>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2)}
+.app .word-picker .book-game-locked>div>span {padding:var(--ui-space-2);color:var(--ui-muted);background:var(--ui-surface-soft);border-radius:var(--ui-field-radius);text-align:center}
+dialog.task-help-dialog :is(.task-help-close,.task-rule-reset,.help-skip,.help-rest) {min-width:var(--ui-touch);min-height:var(--ui-touch);font-size:var(--ui-body);color:var(--ui-accent-edge);flex-shrink:0}
+dialog.task-help-dialog .task-rule-steps li span,dialog.task-help-dialog .demo-control span {font-size:var(--ui-caption);color:var(--ui-ink)}
+dialog.task-help-dialog .task-rule-steps li b {background:var(--ui-accent);color:var(--ui-surface)}
+@media(max-width:950px){
+  .app .book-practice .book-practice-card {grid-template-columns:minmax(0,1fr)}
+  .app .book-practice .book-practice-pictures {justify-content:center}
+}
+@media(max-width:700px){
+  .app .growth-page .growth-word-copy {display:flex;align-items:start;flex-direction:column;gap:var(--ui-space-1)}
+  .app .growth-page .growth-word-skills {grid-template-columns:repeat(2,minmax(0,1fr));padding:var(--ui-space-3);gap:var(--ui-space-2)}
+  .app .growth-page .growth-word-skills>span {padding:var(--ui-space-2)}
+  .app .growth-page .growth-days {gap:var(--ui-space-1)}
+  .app .growth-page .growth-calendar {padding-inline:var(--ui-space-3)}
+  .app .growth-page .growth-days>[role=listitem] {border-radius:var(--ui-space-2)}
+  .app .growth-page .growth-days small>span {display:block}
+  .app .word-picker .book-game-locked>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app .book-game-featured .book-game-random {padding:var(--ui-space-5) 35% var(--ui-space-5) var(--ui-space-4)}
+  .app .book-game-random .album-portrait {right:3%;width:31%}
+}
+
+.app .growth-page .growth-days small>span,.app .growth-page .growth-days>[role=listitem] strong {font-size:var(--ui-caption)}
+.app .growth-page .growth-days>[role=listitem] strong {color:var(--ui-muted)}
+.app .book-practice .book-practice-card {padding:var(--ui-space-4) var(--ui-space-5) var(--ui-space-5)}
+.app .book-game-featured .book-game-random .album-portrait::before {border:0}
+.app .book-game-featured .book-game-random .album-portrait::after {display:none}
+@media(max-width:700px){
+  .app .book-game-lobby .book-game-filter {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app .book-game-lobby .book-game-filter button {min-height:var(--ui-touch)}
+  .companion-portrait .companion-portrait-nav {gap:var(--ui-space-2);grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding-top:var(--ui-space-3)}
+  .companion-portrait .companion-portrait-nav button {font-size:var(--ui-caption);white-space:nowrap;min-width:0;gap:var(--ui-space-1);padding-inline:var(--ui-space-2)}
+  .companion-portrait .companion-portrait-nav span {font-size:var(--ui-caption)}
+  .app .book-practice .book-practice-card {padding:var(--ui-space-4)}
+  .app .book-game-featured .book-game-random {min-height:168px}
+  dialog.task-help-dialog .task-help-header h2 {text-wrap:balance}
+}
+@media(max-width:360px){
+  .companion-portrait .companion-portrait-nav svg {display:none}
+  .app .book-game-featured .book-game-random .album-portrait {width:35%;right:2%}
+}
+.app .growth-page .growth-calendar .growth-section-heading>span {font-size:var(--ui-caption)}
+.app .screen-rest-card small {color:var(--ui-muted)}
+.app .learning-hub:not(.hub-single-task) :is(.hub-status,.hub-current-copy p,.hub-text-button,.hub-arrangement summary,.hub-more-activities summary,.hub-recommendation-note summary,.hub-recommendation-note p,.hub-option small,#hub-options-title) {font-size:var(--ui-body);color:var(--ui-muted)}
+.app .learning-hub:not(.hub-single-task) .hub-status {font-size:var(--ui-caption);color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .learning-hub .choice-goals button[aria-pressed=true] {background:var(--ui-accent);color:var(--ui-surface)}
+.app dialog.flow-pause-dialog[open]>* {flex-shrink:0;max-width:100%}
+.app dialog.flow-pause-dialog p {margin:var(--ui-space-3) 0 var(--ui-space-5);font:var(--ui-body)/1.6 var(--ui-font);text-wrap:balance}
+.app dialog.flow-pause-dialog :is(.lesson-next,.flow-rest) {width:100%;display:flex;align-items:center;justify-content:center;gap:var(--ui-space-2);padding:var(--ui-space-3);font:650 var(--ui-body)/1.4 var(--ui-display);border-radius:var(--ui-control-radius)}
+.app dialog.flow-pause-dialog .lesson-next {background:var(--ui-accent);color:var(--ui-surface);box-shadow:var(--ui-button-shadow);min-height:var(--ui-primary-height)}
+.app dialog.flow-pause-dialog .flow-rest {background:var(--ui-surface-soft);color:var(--ui-accent-edge);margin-top:var(--ui-space-3);min-height:var(--ui-control-height)}
+.app .quest-review-body {margin-top:var(--ui-space-4);min-width:0}
+.app .quest-review-card .quest-review-body .quest-answer-groups {max-height:none;overflow:visible;margin:var(--ui-space-3) 0}
+.app .quest-review-card .quest-answer-group h2 {font:700 var(--ui-body)/1.5 var(--ui-display);color:var(--ui-ink)}
+.app .quest-review-card .quest-answer-group button {font-size:var(--ui-body);color:var(--ui-accent-edge);min-height:var(--ui-touch)}
+.app .quest-review-card .quest-system-details summary {font-size:var(--ui-body);color:var(--ui-accent-edge)}
+@media(min-width:901px){
+  .app .quest-shell:has(.quest-review-card) .ui-activity-nav {margin-bottom:var(--ui-space-4)}
+  .app .quest-review-card .quest-review-body {max-height:max(135px,calc(100dvh - 420px));overflow:auto;overscroll-behavior:contain;padding-inline-end:var(--ui-space-2);scrollbar-gutter:stable}
+  .app .quest-review-card .quest-answer-group {max-height:none;overflow:visible}
+}
+@media(max-height:720px) and (min-width:901px){
+  .app .quest-review-card {padding:var(--ui-space-5)}
+  .app .quest-review-card h1 {font-size:var(--ui-task-title)}
+  .app .quest-review-card>p {margin-block:var(--ui-space-2)}
+  .app .quest-review-card .quest-review-body {max-height:max(160px,calc(100dvh - 360px));margin-top:var(--ui-space-2)}
+}
+@media(max-width:700px){
+  .app .quest-review-card .quest-answer-groups {overflow:visible;max-height:none}
+  .app .quest-review-card .quest-submit-row {position:sticky;bottom:0;background:var(--ui-surface);z-index:1;box-shadow:0 -12px 16px #fff}
+}
+
+.app .quest-review-card .quest-counts small,.app .quest-shell .quest-word-grid button small,
+.app .quest-shell .quest-word-pages span,dialog.screen-rest-dialog .screen-rest-card small {
+  color:var(--ui-muted);font-size:var(--ui-caption)
+}
+
+.app .learning-hub .hub-current-top .hub-status.is-saved {font-size:var(--ui-caption);color:var(--ui-success)}
+.app .learning-hub .hub-other-toggle,.app .learning-hub .hub-other-toggle>span {
+  font-size:var(--ui-caption);color:var(--ui-muted)
+}
+.app .quest-lobby .quest-word-grid button small {color:var(--ui-muted)}
+
+.app .learning-hub :is(.hub-context-button span,.hub-new-start p,.hub-other-resume small,
+  .hub-adjust-heading span,.hub-adjust-preview span,.hub-adjust-choices small) {
+  font-size:var(--ui-caption);color:var(--ui-muted)
+}
+dialog.review-help-dialog .rule-support-actions button {
+  font-size:var(--ui-body);min-height:var(--ui-touch);color:var(--ui-muted)
+}
+@media(max-width:480px){
+  dialog.review-help-dialog .rule-support-actions {display:grid;grid-template-columns:minmax(0,1fr)}
+}
+
+.app .learning-hub .hub-adjust-explanation,
+.app .learning-stages li:not(.is-current) strong,.app .sentence-intro p {color:var(--ui-muted)}
+dialog.review-help-dialog[open] {text-align:center}
+dialog.review-help-dialog .rule-support-actions {margin-top:var(--ui-space-3)}
+dialog.review-help-dialog p[role=status] {margin-block:var(--ui-space-3)}
+dialog.review-help-dialog .rule-support-actions button {justify-content:center}

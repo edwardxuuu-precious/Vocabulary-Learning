@@ -1,13 +1,18 @@
+import {learningDay as formatLearningDay} from './learning-day.ts';
+import {quizPicture} from './assessment-picture.ts';
+import {meaningOptions,isChoiceQuestion} from './assessment-meaning.ts';
 import type { AppState, AssessmentData, AssessmentDimension, AssessmentPracticeStep, AssessmentSession, GameWord, Word } from './contracts.ts';
 import { interleavePacks, learningEncounters, type LearningHistoryData } from './learning-history.ts';
 
+export const childMasterySummary='一个词的四关都自己答对，就算学会。';
+export const childMasteryRule='选对图片、读出单词、选对中文意思、根据中文说出英文。'+childMasterySummary;
 export const assessmentDimensions: AssessmentDimension[] = ['zh-en', 'read', 'en-zh', 'look'];
 export const maxAssessmentWords=10;
 export const maxAssessmentItems=maxAssessmentWords*assessmentDimensions.length;
 export const maxAssessmentOralItems=maxAssessmentWords*(assessmentDimensions.length-1);
 export const assessmentLabels: Record<AssessmentDimension, string> = { look: '看英文认意思', read: '独立朗读', 'en-zh': '英译中', 'zh-en': '中译英' };
 export const assessmentResultLabels = { correct: '独立答对', incorrect: '需要练习', hinted: '有提示', unconfirmed: '未确认', skipped: '已跳过', unavailable: '暂无法测试' };
-export const assessmentDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+export const assessmentDay = formatLearningDay;
 export const practiceStep = (dimension: AssessmentDimension): AssessmentPracticeStep => `practice-${dimension}`;
 export const practiceDimension = (step: string): AssessmentDimension | undefined => assessmentDimensions.find(dimension => step === practiceStep(dimension));
 export const assessmentCurrent = (session: AssessmentSession) => session.items.find(item => session.workflow === 'recorded' ? item.response === undefined : item.result === undefined);
@@ -20,7 +25,7 @@ export function suggestedAssessmentPractice(data: Pick<AppState, 'words' | 'pack
     return item.proposal?.verdict === 'practice' && !item.reviews?.length && word && enabled.has(word.packId) && word.assetStatus === 'approved' && sameAssessmentWord(word, item.word);
   }).map(item => ({ wordId: item.word.id, learningVersion: item.word.learningVersion, dimension: item.dimension, dueAt: item.response!.answeredAt })));
 }
-export const sameAssessmentWord = (word: Word | undefined, snapshot: GameWord) => Boolean(word && word.id === snapshot.id && word.term === snapshot.term && word.meaning === snapshot.meaning && word.imageUrl === snapshot.imageUrl && (word.learningVersion ?? 0) === snapshot.learningVersion);
+export const sameAssessmentWord = (word: Pick<Word,keyof GameWord> | undefined, snapshot: GameWord) => Boolean(word && word.id === snapshot.id && word.term === snapshot.term && word.meaning === snapshot.meaning && word.imageUrl === snapshot.imageUrl && (word.learningVersion ?? 0) === snapshot.learningVersion);
 
 type Data = LearningHistoryData & AssessmentData;
 export function assessmentWords(data: Data) {
@@ -44,7 +49,7 @@ export function recommendedAssessmentItems(data: Data, now = new Date()) {
   for (const session of data.assessments ?? []) for (const item of session.items) {
     const word = byId.get(item.word.id);
     if (!word || !sameAssessmentWord(word, item.word)) continue;
-    if (session.workflow === 'recorded' && (!session.submittedAt || item.dimension !== 'look' && !item.reviews?.length) || !session.completedAt && session.workflow !== 'recorded') blocked.add(`${word.id}:${item.dimension}`);
+    if (session.workflow === 'recorded' && (!session.submittedAt || !isChoiceQuestion(item) && !item.reviews?.length) || !session.completedAt && session.workflow !== 'recorded') blocked.add(`${word.id}:${item.dimension}`);
     if (assessmentDay(new Date(item.response?.answeredAt ?? session.startedAt)) === assessmentDay(now)) blocked.add(`${word.id}:${item.dimension}`);
   }
   const due = dueAssessmentProgress(data, now).filter(row => !blocked.has(`${row.wordId}:${row.dimension}`));
@@ -67,11 +72,20 @@ export function recommendedAssessmentItems(data: Data, now = new Date()) {
   }
   return result;
 }
-export function assessmentChoices(target: Word, pool: Word[]): Word[] {
+export function assessmentChoices(target: Word, pool: Word[], aliases: Word[]=pool, checkPictureUse=true): Word[] {
+  if (checkPictureUse&&!quizPicture(target)) return [];
   const result = [target];
+  const meanings = new Set(meaningOptions(target));
+  for (const alias of aliases) if (alias.term.toLowerCase()===target.term.toLowerCase()) {
+    for (const key of meaningOptions(alias)) meanings.add(key);
+  }
   for (const word of pool) {
     if (result.length >= 3) break;
-    if (!result.some(other => other.id === word.id || other.term.toLowerCase() === word.term.toLowerCase() || other.meaning.trim() === word.meaning.trim() || other.imageUrl === word.imageUrl)) result.push(word);
+    if (checkPictureUse&&!quizPicture(word) || result.some(other => other.id === word.id || other.term.toLowerCase() === word.term.toLowerCase() || other.imageUrl === word.imageUrl)) continue;
+    const options = meaningOptions(word);
+    if (!options.length || options.some(key=>meanings.has(key))) continue;
+    result.push(word);
+    for (const key of options) meanings.add(key);
   }
   return result.length >= 2 ? result : [];
 }

@@ -1,3 +1,4 @@
+import {spokenText} from './teaching-audio.ts';
 import { resolve } from 'node:path';
 import type { PackAudioStatus, Word, WordPack } from '../shared/contracts.ts';
 import { sentenceLesson } from '../shared/sentence-study.ts';
@@ -20,7 +21,8 @@ export function createPackAudioManager(options: PackAudioOptions) {
   const { store, integration, toMediaUrl } = options, dataDir = resolve(options.dataDir);
   let active: Job | undefined, closed = false;
   const outcomes = new Map<string, Outcome>();
-  const input = (text: string, signal?: AbortSignal): TtsInput => ({ text, locale: 'en-US', tone: 'clear', dataDir, ...(signal ? { signal } : {}) });
+  const input = (text: string, value:Snapshot, signal?: AbortSignal): TtsInput => ({ text, locale: 'en-US', tone: 'clear', dataDir,
+    teachingWord:value.words.some(word=>word.term===text),signal });
   function snapshot(packId: string): Snapshot {
     const data = store.read(), pack = data.packs.find(item => item.id === packId && !item.deletedAt);
     if (!pack) throw new AppError('找不到这本词表。', 'PACK_AUDIO_NOT_FOUND', 404);
@@ -37,17 +39,18 @@ export function createPackAudioManager(options: PackAudioOptions) {
     if (closed || job.controller.signal.aborted) throw new AppError('词表发音准备已停止。', 'CANCELLED', 409);
     if (snapshot(job.packId).fingerprint !== job.fingerprint) throw new AppError('词表内容已变化，请按新内容重新准备发音。', 'PACK_AUDIO_CHANGED', 409);
   }
-  async function cached(text: string, signal?: AbortSignal) {
-    const voice = integration.ttsStatus(input(text, signal)).provider;
+  async function cached(clip:TtsInput) {
+    const text=clip.text;
+    const voice = integration.ttsStatus(clip).provider;
     if (voice !== 'elevenlabs' && voice !== 'nova') throw new AppError('请先配置可用的英文朗读服务。', 'PACK_AUDIO_PROVIDER', 503);
     if (!text.trim() || text.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) throw new AppError('词表中有无效的英文词条，请家长检查后重试。', 'PACK_AUDIO_INVALID_TERM');
-    const file = await integration.getCachedSpeech(input(text, signal));
+    const file = await integration.getCachedSpeech(clip);
     if (file) toMediaUrl(file); // Provider checks bytes/format; the host checks the current local media boundary.
     return Boolean(file);
   }
   async function scan(value: Snapshot): Promise<PackAudioStatus['words']> {
     const terms = new Map<string, Promise<boolean>>();
-    for (const text of new Set([...value.clipsByWord.values()].flat())) terms.set(text, cached(text));
+    for (const text of new Set([...value.clipsByWord.values()].flat())) terms.set(text, cached(input(text,value)));
     // Await every rejection even if one term fails, without querying duplicate terms twice.
     const rows = await Promise.allSettled([...terms].map(async ([term, pending]) => [term, await pending] as const));
     const failure = rows.find(row => row.status === 'rejected');
@@ -85,8 +88,8 @@ export function createPackAudioManager(options: PackAudioOptions) {
     const value = snapshot(packId);
     return { packId, status: 'error', total: value.words.length, cached: 0, words: value.words.map(word => ({ wordId: word.id, term: word.term, cached: false })), error: '词表内容正在变化，请稍后重新检查。' };
   }
-  function requireProvider() {
-    const status = integration.ttsStatus({ locale: 'en-US', dataDir });
+  function requireProvider(clip:TtsInput) {
+    const status = integration.ttsStatus(clip);
     if (status.provider === 'nova' && !status.configured) throw new AppError('本机 Nova 准备工具尚未就绪。', 'NOVA_RUNTIME_MISSING', 503);
     if ((status.provider !== 'elevenlabs' && status.provider !== 'nova') || !status.configured) throw new AppError('当前英文朗读服务未配置。', 'PACK_AUDIO_PROVIDER', 503);
   }
@@ -94,21 +97,23 @@ export function createPackAudioManager(options: PackAudioOptions) {
     try {
       for (const term of new Set([...value.clipsByWord.values()].flat())) {
         check(job); job.currentTerm = term;
-        if (await cached(term, job.controller.signal)) { check(job); continue; }
-        check(job); requireProvider();
+        const clip=input(term,value,job.controller.signal);
+        if (await cached(clip)) { check(job); continue; }
+        check(job); requireProvider(clip);
         let charge: string | undefined;
-        const result = await integration.synthesizeSpeech({ ...input(term, job.controller.signal), beforeRequest: () => {
-          check(job); requireProvider();
+        const units=spokenText(term,clip).length;
+        const result = await integration.synthesizeSpeech({ ...clip, beforeRequest: () => {
+          check(job); requireProvider(clip);
           if (charge) throw new AppError('发音请求不能重复记账。', 'PACK_AUDIO_OWNER', 500);
-          charge = store.reserve('tts', integration.estimateTtsCost(term, input(term)), term.length);
+          charge = store.reserve('tts', integration.estimateTtsCost(term, clip), units);
         } });
         // Only the provider's actual request owner reserves/settles. A shared in-flight waiter owns no charge.
         if (result.mode !== 'api' || !Number.isFinite(result.costCny) || result.costCny < 0) throw new AppError('没有获得真实缓存发音。', 'PACK_AUDIO_RESULT', 502);
-        if (charge) store.settle(charge, result.costCny, term.length);
+        if (charge) store.settle(charge, result.costCny, units);
         check(job);
         if (!result.filePath) throw new AppError('没有获得真实缓存发音。', 'PACK_AUDIO_RESULT', 502);
         toMediaUrl(result.filePath);
-        if (!await cached(term, job.controller.signal)) throw new AppError('完整发音缓存尚未保存。', 'PACK_AUDIO_RESULT', 502);
+        if (!await cached(clip)) throw new AppError('完整发音缓存尚未保存。', 'PACK_AUDIO_RESULT', 502);
         check(job);
       }
       check(job); outcomes.delete(job.packId);

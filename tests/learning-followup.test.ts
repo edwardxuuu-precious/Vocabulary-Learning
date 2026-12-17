@@ -19,11 +19,11 @@ function fixture(){const dir=mkdtempSync(join(tmpdir(),'learning-followup-'));le
 test('ten completed words start one frozen forty-item test and survive backup, pause and submission without inventing passes',async()=>{
   const f=fixture(),manager=createChallengeManager({store:f.store,dataDir:f.dir,imageAvailable:()=>true});try{
     const state=f.state(),ids=completedTestWordIds(state,state.lastCompletedSession),before=f.store.exportBackup();assert.equal(ids.length,10);const plan=learningVerification(state,ids);assert.deepEqual(plan.nextWordIds,ids);assert.equal(plan.passed,0);assert.deepEqual(f.store.exportBackup(),before);
-    let round=f.store.createAssessment({mode:'full',workflow:'recorded',wordIds:plan.nextWordIds});assert.equal(round.wordIds.length,10);assert.equal(round.items.length,40);assert.equal(learningVerification(f.state(),ids).resume?.id,round.id);
+    let round=f.store.createSystemAssessment({mode:'full',wordIds:plan.nextWordIds});assert.equal(round.wordIds.length,10);assert.equal(round.items.length,40);assert.equal(learningVerification(f.state(),ids).resume?.id,round.id);
     for(let n=0;n<3;n++){const item=assessmentCurrent(round)!;round=manager.respond(round.id,{itemId:item.id,expectedVersion:0,action:'skip'});}
     const snapshot=structuredClone(round),backup=f.store.exportBackup();assert.ok(validateBackup(backup));f.store.restoreBackup(backup);assert.deepEqual(f.store.read().assessments!.find(test=>test.id===round.id),snapshot);
     while(assessmentCurrent(round)){const item=assessmentCurrent(round)!;round=manager.respond(round.id,{itemId:item.id,expectedVersion:0,action:'skip'});}manager.submit(round.id);
-    const next=learningVerification(f.state(),ids);assert.equal(next.pending,10);assert.equal(next.passed,0);assert.deepEqual(next.nextWordIds,[]);assert.equal(f.state().companionUnlocks?.newWords,0);assert.ok(validateBackup(f.store.exportBackup()));
+    const next=learningVerification(f.state(),ids);assert.equal(next.pending,0);assert.equal(next.passed,0);assert.deepEqual(new Set(next.nextWordIds),new Set(ids));assert.equal(f.state().companionUnlocks?.newWords,0);assert.ok(validateBackup(f.store.exportBackup()));
   }finally{await manager.close();f.close();}
 });
 
@@ -65,6 +65,6 @@ test('the unified hub keeps the completed ten-word test above another current ta
     let round=f.store.createAssessment({mode:'full',workflow:'recorded',wordIds:ids});
     assert.match(renderHub(),/继续测试/);assert.match(renderHub(),/已答 0 \/ 40 项/);assert.equal(f.store.read().assessments!.length,1);
     while(assessmentCurrent(round)){const item=assessmentCurrent(round)!;round=manager.respond(round.id,{itemId:item.id,expectedVersion:0,action:'skip'});}manager.submit(round.id);
-    const pending=renderHub();assert.match(pending,/待家长核验 10 个词/);assert.doesNotMatch(pending,/开始测试|继续测试/);assert.equal(f.store.read().assessments!.length,1);
+    const pending=renderHub();assert.match(pending,/等待电脑判定 10 个词/);assert.doesNotMatch(pending,/请家长核验/);assert.doesNotMatch(pending,/开始测试|继续测试/);assert.equal(f.store.read().assessments!.length,1);
   }finally{await vite.close();await manager.close();f.close();}
 });

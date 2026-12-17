@@ -1,3 +1,4 @@
+import {PagedList} from './ui-details';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppState, PackAudioStatus, PackImageStatus, WordPack } from '../shared/contracts';
 import { api, errorMessage, post } from './api';
@@ -9,7 +10,7 @@ import { isPreparedImage } from './pack-image-review';
 import { PreparationSteps } from './preparation-steps';
 import { PackEditor } from './pack-editor';
 import { ParentSymbol } from './parent-space-ui';
-import { PageHeading } from './ui-layout';
+import { ActionButton, BookPortrait, PageHeading } from './ui-layout';
 import './pack-workbench.css';
 
 export function usePackAudio(packs: WordPack[], enabled: boolean) {
@@ -59,12 +60,14 @@ interface WorkbenchProps {
   selectPack: (packId: string) => void;
   handoff: (packId: string) => Promise<void>;
   showSettings: () => void;
+  recentResult?:()=>void;
   onLesson?: () => void;
 }
 
-export function PackWorkbench({ state, statuses, statusErrors, refreshAudio, imageStatuses, imageErrors, refreshImages, reload, report, showImages, packId, selectPack, handoff, showSettings, onLesson }: WorkbenchProps) {
+export function PackWorkbench({ state, recentResult, statuses, statusErrors, refreshAudio, imageStatuses, imageErrors, refreshImages, reload, report, showImages, packId, selectPack, handoff, showSettings, onLesson }: WorkbenchProps) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [creating, setCreating] = useState(() => !state.packs.some(pack => !pack.isSample));
+  const [viewing,setViewing]=useState(false);
   const [editingId, setEditingId] = useState('');
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -77,7 +80,7 @@ export function PackWorkbench({ state, statuses, statusErrors, refreshAudio, ima
   };
   const confirmed = async (_created: AppState, pack: WordPack | undefined) => {
     await reload();
-    if (pack) { selectPack(pack.id); setCreating(false); await Promise.all([refreshAudio(pack.id), refreshImages(pack.id)]); }
+    if (pack) { setViewing(true);selectPack(pack.id); setCreating(false); await Promise.all([refreshAudio(pack.id), refreshImages(pack.id)]); }
     report('词义已确认，发音、图片和配套游戏正在准备。');
   };
   const cache = (packId: string, cancel = false) => void act(async () => {
@@ -139,27 +142,44 @@ export function PackWorkbench({ state, statuses, statusErrors, refreshAudio, ima
         <div className="prep-material"><div className="prep-material-title"><span><ParentSymbol kind="sound" /></span><h3>单词发音</h3><strong>{audio ? ready.cached : '…'}<small> / {ready.total}</small></strong></div><progress value={audio ? ready.cached : undefined} max={Math.max(1, ready.total)} aria-label={`${pack.title}发音缓存进度`} /><p role="status">{audio?.status === 'running' && audio.currentTerm ? `正在准备 ${audio.currentTerm}` : audio ? labels[audio.status] : statusErrors[pack.id] ? '状态读取失败' : '正在检查本机缓存'}</p>
           {(audio?.error || statusErrors[pack.id]) && <p className="pack-error" role="alert">{audio?.error || statusErrors[pack.id]} 词表已保留。</p>}
           {audio?.status === 'running' ? <button className="prep-text-button" disabled={busy} onClick={() => cache(pack.id, true)}>停止准备发音</button> : audio && ready.missingAudio.length > 0 ? <button className="prep-text-button" disabled={busy} onClick={() => cache(pack.id)}>补齐发音</button> : statusErrors[pack.id] ? <button className="prep-text-button" disabled={busy} onClick={() => void act(() => refreshAudio(pack.id))}>重新检查发音</button> : null}
-          {audio && ready.missingAudio.length > 0 && <details className="prep-detail"><summary>哪些发音还没好？</summary><p>{ready.missingAudio.map(word => word.term).join(' · ')}</p></details>}
+          {audio && ready.missingAudio.length > 0 && <details className="prep-detail"><summary>缺少发音 · {ready.missingAudio.length} 词</summary>
+            <PagedList items={ready.missingAudio} label="缺少发音的单词分页">{rows=>
+              <ul className="ui-detail-words">{rows.map(word=><li key={word.id} lang="en">{word.term}</li>)}</ul>
+            }</PagedList></details>}
         </div>
         <div className="prep-material"><div className="prep-material-title"><span><ParentSymbol kind="image" /></span><h3>单词图片</h3><strong>{pictured}<small> / {ready.total}</small></strong></div><progress value={pictured} max={Math.max(1, ready.total)} aria-label={`${pack.title}图片准备进度，包含待审核`} /><p role="status">{imageStatus ? imageStatusLabels[imageStatus.status] : imageErrors[pack.id] ? '状态读取失败' : '正在检查图片'}{ready.reviewing > 0 ? ` · ${ready.reviewing} 张等你审核` : ''}</p>
           {(imageStatus?.error || imageErrors[pack.id]) && <p className="pack-error" role="alert">{imageStatus?.error || imageErrors[pack.id]} 已有素材会保留。</p>}
           {!state.integrations.codex.configured && pendingImages && <p className="prep-service-note">生图账号尚未连接。<button className="prep-text-button" onClick={showSettings}>去设置</button></p>}
           {drawing ? <button className="prep-text-button" disabled={busy} onClick={() => images(pack.id, true)}>停止准备图片</button> : pendingImages && <button className="prep-text-button" disabled={busy || !state.integrations.codex.configured} onClick={() => images(pack.id)}>补齐图片</button>}
           {pictured > 0 && ready.reviewing === 0 && <button className="prep-text-button" disabled={busy} onClick={() => showImages(pack.id)}>查看图片</button>}
-          <details className="prep-detail"><summary>查看图片进度</summary><p>已确认 {ready.approved} 张，待审核 {ready.reviewing} 张，待准备 {Math.max(0, ready.total - pictured)} 张。{imageStatus?.currentWordId ? `正在画 ${members.find(word => word.id === imageStatus.currentWordId)?.term || '一个单词'}。` : ''}</p></details>
+          <details className="prep-detail"><summary>查看图片进度</summary><div className="ui-facts">
+            <span>已确认 <strong>{ready.approved}</strong></span><span>待审核 <strong>{ready.reviewing}</strong></span>
+            <span>待准备 <strong>{Math.max(0,ready.total-pictured)}</strong></span>
+          </div>{imageStatus?.currentWordId&&<p>正在画 {members.find(word=>word.id===imageStatus.currentWordId)?.term||'单词图'}</p>}</details>
         </div>
       </section>
-      <details className="prep-word-list pack-view-list"><summary>查看词表（{members.length}）</summary><div className="preview-table"><table><thead><tr><th>英文</th><th>中文意思</th><th>词性</th></tr></thead><tbody>{members.map(word => <tr key={word.id}><td>{word.term}</td><td>{word.meaning}</td><td>{word.partOfSpeech ? partOfSpeechLabels[word.partOfSpeech] : '—'}</td></tr>)}</tbody></table></div></details>
+      <details className="prep-word-list pack-view-list"><summary>查看词表（{members.length}）</summary>
+        <PagedList items={members} label="词表分页" size={10}>{rows=><div className="preview-table"><table><thead><tr><th>英文</th><th>中文意思</th><th>词性</th></tr></thead><tbody>{rows.map(word => <tr key={word.id}><td>{word.term}</td><td>{word.meaning}</td><td>{word.partOfSpeech ? partOfSpeechLabels[word.partOfSpeech] : '—'}</td></tr>)}</tbody></table></div>}</PagedList></details>
     </article>;
   };
   return <div className="pack-workbench">
-    <PageHeading className="parent-workspace-heading" title={creating?'新建词表':editingId?'编辑词表':'备课'} actions={!creating && !editingId && formal.length > 0 && <div className="prep-library-actions">
-      {onLesson && <button className="prep-secondary" disabled={busy} onClick={onLesson}>安排课堂单词</button>}
-      <button className={hasPendingAction ? 'prep-secondary' : 'prep-primary'} disabled={busy} onClick={startNew}><span aria-hidden="true">＋</span>新词表</button>
+    <PageHeading className="parent-workspace-heading" symbol={<ParentSymbol kind="book"/>} title={creating?'新建词表':editingId?'编辑词表':'词表备课'} actions={!creating && !editingId && formal.length > 0 && <div className="prep-library-actions">
+      {viewing&&onLesson && <button className="prep-secondary" disabled={busy} onClick={onLesson}>安排课堂单词</button>}
+      <ActionButton tone={viewing&&hasPendingAction ? 'secondary' : 'primary'} disabled={busy} onClick={startNew}><span aria-hidden="true">＋</span>导入词表</ActionButton>
     </div>}/>
     {creating && <PreparationSteps active={1} words={state.words} />}
     {error && <div className="pack-error workbench-error" role="alert">{error}</div>}
-    {creating ? <EnglishImport spellingEnabled={state.settings.spellingEnabled} hasBooks={formal.length > 0} back={() => setCreating(false)} confirmed={confirmed} packIds={state.packs.map(pack => pack.id)} /> : current && renderPack(current)}
+    {creating ? <EnglishImport spellingEnabled={state.settings.spellingEnabled} hasBooks={formal.length > 0} back={() => setCreating(false)} confirmed={confirmed} packIds={state.packs.map(pack => pack.id)} /> : viewing&&current?<><button className="prep-text-button" disabled={busy||!!editingId} onClick={()=>setViewing(false)}>← 返回词表列表</button>{renderPack(current)}</>:<>
+      <section className="parent-pack-list" aria-label="我的词表">{formal.map((pack,index)=><article key={pack.id}>
+        <span className="parent-book-spine" data-cover={index%2===0?'bumblebee':'optimus'} aria-hidden="true">
+          <BookPortrait character={index%2===0?'bumblebee':'optimus'}/>
+        </span>
+        <div><h2>{pack.title}</h2><small>{state.words.filter(word=>word.packId===pack.id).length} 个词</small></div>
+        <span className={pack.enabled?'delivered':''}>{pack.enabled?'✓ 已交付':'待准备或交付'}</span>
+        <ActionButton tone="secondary" disabled={busy} onClick={()=>{selectPack(pack.id);setViewing(true);}}>查看词表</ActionButton>
+      </article>)}</section>
+      {recentResult&&<section className="parent-recent"><h2>最近的测试</h2><button className="prep-text-button" onClick={recentResult}>查看逐题结果 →</button></section>}
+    </>}
     {!creating && !editingId && samples.length > 0 && <details className="prep-samples"><summary>开发示例与历史（{samples.length} 本）</summary><p>开发示例默认停用。这里也可查看历史词表。</p>{samples.map(renderPack)}</details>}
   </div>;
 }

@@ -6,7 +6,7 @@ import type { ServiceStatus, VoiceTone } from '../../shared/contracts.ts';
 import { validateTtsInput, type TtsInput as AzureTtsInput, type TtsResult } from './speech.ts';
 import { IntegrationError, throwIfAborted } from './errors.ts';
 
-export type TtsInput = AzureTtsInput & { tone?: VoiceTone; signal?: AbortSignal; beforeRequest?: () => void; freeOnly?: boolean };
+export type TtsInput = AzureTtsInput & { tone?: VoiceTone; signal?: AbortSignal; beforeRequest?: () => void; freeOnly?: boolean; teachingWord?:boolean };
 export interface TtsStreamResult {
   contentType: 'audio/mpeg'; mode: 'api'; cached: boolean;
   stream: AsyncIterable<Uint8Array>; completed: Promise<TtsResult>; cancel(): void;

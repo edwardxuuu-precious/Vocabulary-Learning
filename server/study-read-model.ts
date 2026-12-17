@@ -1,7 +1,8 @@
 import {createHash} from 'node:crypto';
-import {buildStudyAgenda,type AgendaPurpose} from '../shared/study-agenda.ts';
+import {buildStudyAgenda,todayNewLearning,type AgendaPurpose} from '../shared/study-agenda.ts';
+import {gameWord} from '../shared/game-plan.ts';
 import type {LearningData} from '../shared/learning.ts';
-import {wordLearningProfiles,type WordLearningData} from '../shared/word-learning.ts';
+import {currentLearningSessionId,wordLearningProfiles,type WordLearningData} from '../shared/word-learning.ts';
 import {STUDY_CONTINUITY_VERSION,studyContinuity,type StudyMode} from '../shared/study-continuity.ts';
 
 function canonical(value:unknown):unknown{
@@ -17,5 +18,10 @@ export function studyReadModel(data:LearningData&WordLearningData,{now=new Date(
   const profiles=wordLearningProfiles(data,now),agenda=buildStudyAgenda(data,{now,purpose},profiles),continuity=studyContinuity(data,now,profiles);
   const sourceRevision=digest(data);
   const planId=digest({version:STUDY_CONTINUITY_VERSION,sourceRevision,mode,purpose,profiles,agenda,continuity});
-  return {version:STUDY_CONTINUITY_VERSION,mode,readOnly:true as const,planId,sourceRevision,day:agenda.day,createdAt:now.toISOString(),profiles,agenda,continuity};
+  const selection=purpose==='learn'&&data.learningTaskPolicy===1?todayNewLearning(data,now,profiles):undefined;
+  const newLearning=selection&&{...selection,planId:digest({
+    mode,selection,activeSessionId:currentLearningSessionId(data),spelling:data.settings.spellingEnabled,
+    scope:data.words.filter(word=>selection.candidateIds.includes(word.id)).map(gameWord),
+  })};
+  return {version:STUDY_CONTINUITY_VERSION,mode,readOnly:true as const,planId,sourceRevision,day:agenda.day,createdAt:now.toISOString(),profiles,agenda,continuity,newLearning};
 }

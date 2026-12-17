@@ -1,3 +1,4 @@
+import {learningDay as formatLearningDay} from './learning-day.ts';
 import {todayLearningChoice} from './daily-learning-choice.ts';
 import {orderReviewSteps} from './review-support.ts';
 import {routineReviewCompletions,reviewGoal,nextReviewDay,isRoutineReview} from './review-history.ts';
@@ -12,9 +13,7 @@ import { currentAssessmentAttempts, isIndependentAnswer, latestAssessmentEvidenc
 import { isEntryRecommendation } from './learning-entry.ts';
 export { isIndependentAnswer } from './learning-evidence.ts';
 
-export const learningDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-}).format(date);
+export const learningDay = formatLearningDay;
 
 export type LearningData = Pick<AppState, 'words' | 'packs' | 'progress' | 'settings'> & LearningHistoryData & AssessmentData & Partial<Pick<AppState, 'learningTaskPolicy' | 'dailyLearningChoice' | 'reviewHistory' | 'lessonPlan' | 'learningReadyWordIds' | 'activeSession'>>;
 const DAY = 86_400_000;

@@ -61,7 +61,7 @@ export function SentenceCourse({state,words,reload,onExit,onStarted,onReady}:{st
     <SentenceProgress completed={progress} total={lessonWords.length} onExit={leave}/>
     <LearningStages stage="usage"/>
     {!opened?<section className="sentence-intro"><Mascot character="optimus"/><h1>把单词用进句子</h1><p>先听一句怎么说，再一起补完整。</p><button className="sentence-primary" disabled={busy||blocked} onClick={()=>{setOpened(true);onStarted();}}>{progress?'继续学短句':`开始学这 ${pending.length} 句`}<ChallengeIcon name="arrow"/></button></section>:<section className={`sentence-lesson${practicing?' is-practicing':''}`} aria-label="短句学习">
-      <TaskHeading title={practicing?'选词，把句子补完整':'听一听，学会这句话'}/>
+      <TaskHeading title={practicing?'选词，把句子补完整':'听一听，学会这句话'}><Mascot small character="optimus"/></TaskHeading>
       <div className={`sentence-learning-grid${illustration?'':' is-text-only'}`}>
         {illustration&&<div className="sentence-scene"><img src={illustration.src} alt={illustration.alt} onError={()=>setFailedScene(illustration.src)}/></div>}
         <div className="sentence-language">

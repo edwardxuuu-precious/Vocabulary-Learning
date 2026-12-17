@@ -1,3 +1,5 @@
+import {BookPortrait} from './ui-layout';
+import { PagedList } from './ui-details';
 import { BackButton, PageHeading } from './ui-layout';
 import { useEffect, useState } from 'react';
 import type { AppState, GameKind, LearningSession, LearningStartRequest, PackGameCatalogue } from '../shared/contracts';
@@ -30,17 +32,17 @@ export function WordBookGames({state,busy,onStart,onBack}:{state:AppState;busy:b
   return <main className="learning-hub word-picker book-game-lobby page-enter">
     <nav className="hub-nav" aria-label="游戏导航"><BackButton onClick={onBack}>回复习</BackButton></nav>
     <PageHeading title="单词游戏"/>
-    <div className="book-game-scope">{books.length>1?<label>词表<select aria-label="游戏词表" disabled={busy} value={packId??''} onChange={event=>{setSelected(event.target.value);setCategory('all');}}>{books.map(book=><option value={book.pack.id} key={book.pack.id}>{book.pack.title} · {book.words.length} 词</option>)}</select></label>:<strong>{book?.pack.title??'还没有可玩的词表'}{book&&<span> · {book.words.length} 个已备好的词</span>}</strong>}<p>选一个玩法，也可以随机玩。离开会保存，下次接着玩。</p></div>
+    <div className="book-game-scope">{books.length>1?<label>词表<select aria-label="游戏词表" disabled={busy} value={packId??''} onChange={event=>{setSelected(event.target.value);setCategory('all');}}>{books.map(book=><option value={book.pack.id} key={book.pack.id}>{book.pack.title} · {book.words.length} 词</option>)}</select></label>:<strong>{book?.pack.title??'还没有可玩的词表'}{book&&<span> · {book.words.length} 个已备好的词</span>}</strong>}</div>
     {!book?<section className="book-practice-empty"><h2>先请家长准备一本词表</h2><p>交给孩子学习后，就能来这里选游戏。</p></section>:<>
       <div className={`book-game-featured${latest&&latest.packGame?.selection!=='random'?' has-resume':''}`}>
         {latest&&latest.packGame?.selection!=='random'&&<section className="book-game-resume"><small>进度已保存</small><h2>{gameDefinition(latest.packGame!.selection)?.title}</h2><p>{progressText(latest)}</p><button className="hub-start" disabled={busy} onClick={()=>onStart({mode:'resume',sessionId:latest.id})}>接着玩 <span aria-hidden="true">→</span></button></section>}
-        <section className="book-game-random"><div className="book-game-dice"><GameTileIcon kind="random"/></div><div><h2>随机玩</h2><p>{randomSaved?`进度已保存 · ${progressText(randomSaved)}`:'从当前词表搭配一个游戏'}</p><button className={latest&&latest.packGame?.selection!=='random'?'hub-outline-button':'hub-start'} disabled={busy||!randomSaved&&!catalogue?.randomWordCount} onClick={()=>start('random')}>{randomSaved?'继续随机游戏':'随机开始'} <span aria-hidden="true">→</span></button></div></section>
+        <section className="book-game-random"><BookPortrait character="bumblebee"/><div><h2>随机玩</h2><p>{randomSaved?`进度已保存 · ${progressText(randomSaved)}`:'从这本词表随机挑选'}</p><button className={latest&&latest.packGame?.selection!=='random'?'hub-outline-button':'hub-start'} disabled={busy||!randomSaved&&!catalogue?.randomWordCount} onClick={()=>start('random')}>{randomSaved?'继续随机游戏':'随机开始'} <span aria-hidden="true">→</span></button></div></section>
       </div>
       {error?<div className="book-game-error" role="alert"><p>{error}</p><button className="hub-outline-button" onClick={()=>setRetry(value=>value+1)}>重新加载玩法</button></div>:!catalogue?<p className="book-game-loading" role="status">正在看看这本词表能玩什么…</p>:<>
         <div className="book-game-filter" role="group" aria-label="玩法分类">{([{id:'all',title:'全部玩法'},{id:'listen',title:'听一听'},{id:'recall',title:'想一想'},{id:'spell',title:'拼一拼'}]).map(item=><button key={item.id} aria-pressed={category===item.id} onClick={()=>setCategory(item.id)}>{item.title}</button>)}</div>
         <div className="book-game-grid">{visible.map(game=>{const saved=pending.find(session=>session.packGame?.selection===game.kind);return <button className="book-game-kind" key={game.kind} disabled={busy} aria-label={`${saved?'继续':'玩'}${game.title}`} onClick={()=>start(game.kind)}><span className="book-game-kind-icon"><GameTileIcon kind={game.kind}/></span><strong>{game.title}</strong><small>{saved?`已保存 · ${progressText(saved)}`:`${game.wordCount} 词可玩`}</small><span className="book-game-kind-arrow" aria-hidden="true">→</span></button>;})}</div>
         {!visible.length&&<p className="book-game-loading">这里暂时没有合适的玩法，可以试试其他分类。</p>}
-        {!!locked.length&&<details className="book-game-locked"><summary>还有 {locked.length} 种玩法需要准备</summary><p>有些玩法需要更多不同的图片、指定词类、已审核素材，或家长开启相应选项。</p><div>{locked.map(game=><span key={game.kind}>{game.title}</span>)}</div></details>}
+        {!!locked.length&&<details className="book-game-locked"><summary>还有 {locked.length} 种玩法需要准备</summary><p>请家长检查词表、素材和游戏开关。</p><PagedList items={locked} label="待准备玩法分页" size={9}>{rows=><div>{rows.map(game=><span key={game.kind}>{game.title}</span>)}</div>}</PagedList></details>}
       </>}
     </>}
   </main>;

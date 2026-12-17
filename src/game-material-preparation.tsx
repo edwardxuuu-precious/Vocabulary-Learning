@@ -1,3 +1,4 @@
+import {PageControls,usePageWindow} from './ui-details';
 import { useEffect, useRef, useState } from 'react';
 import type { AppState, AssessmentGrant, PackGameAudioStatus } from '../shared/contracts';
 import { buildGameMaterialProposals, derivedGameKinds, derivedWordMaterial, type GameMaterialProposal } from '../shared/game-material-builder';
@@ -11,6 +12,7 @@ export function GameMaterialPreparation({state,grant,onGrant,reload}:{state:AppS
   const words=state.words.filter(w=>w.packId===packId&&!w.deletedAt&&w.assetStatus==='approved');
   const proposals=buildGameMaterialProposals(words),[selected,setSelected]=useState<string[]>([]),[ready,setReady]=useState<string[]>([]);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[verify,setVerify]=useState(false),[open,setOpen]=useState<string[]>([]);
+  const proposalPage=usePageWindow(proposals.length,6);
   const [status,setStatus]=useState<PackGameAudioStatus>();
   const controller=useRef<AbortController|null>(null);
   const fingerprint=JSON.stringify(words.map(w=>[w.id,w.learningVersion,w.imageUrl,w.gameMaterials]));
@@ -42,16 +44,17 @@ export function GameMaterialPreparation({state,grant,onGrant,reload}:{state:AppS
     finally{if(action==='approve')await reload().catch(error=>setMessage(errorMessage(error)));setBusy(false);if(controller.current===job)controller.current=null;}
   };
   return <div className="game-preparation">
-    <h3>自动补齐这本词书的游戏</h3>
-    <p className="muted">已确认的图片自动变成拼图，中文词义自动变成开口回忆题。其他合适的玩法会生成候选，查看并确认后使用。</p>
-    <label>选择词书<select aria-label="准备游戏的词书" value={packId} disabled={busy} onChange={e=>setPackId(e.target.value)}>{packs.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-    <p>{words.length} 个已批准单词 · 可自动准备 {words.length*2} 份拼图与中文回忆素材</p>
+    <h3>词书素材</h3>
+    <p className="muted">拼图和中文回忆会自动准备。其他玩法请逐项核对。</p>
+    <label>选择词书<select aria-label="准备游戏的词书" value={packId} disabled={busy} onChange={e=>{setPackId(e.target.value);proposalPage.show(0);}}>{packs.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+    <p>{words.length} 个已批准单词 · {words.length*2} 份拼图与中文回忆素材</p>
     {status&&status.total>0&&<p role="status">{status.status==='running'?'正在自动补齐游戏发音':status.status==='ready'?'拼图与中文回忆已备好':'游戏发音准备情况'}：{status.ready}/{status.total}{status.error&&`。${status.error}`}</p>}
     {status?.status==='running'&&<button className="text-button" disabled={busy} onClick={()=>void stopAutomatic()}>停止自动准备</button>}
-    <div className="game-proposal-list">{proposals.map(p=>{const id=key(p),word=words.find(w=>w.id===p.wordId)!;return <details key={id} onToggle={e=>{if(e.currentTarget.open)setOpen(previous=>[...new Set([...previous,id])]);}}><summary>{word.term} · {activityTitles[p.kind]} {ready.includes(id)?'· 发音已备好':''}</summary><div className="game-proposal-content"><p>{p.material.instruction}</p>{p.material.prompt&&<p>题目：{p.material.prompt.text}</p>}{p.material.sentence&&<p>完整句子：{p.material.sentence.join(' ')}</p>}{p.material.chunks&&<p>记忆分块：{p.material.chunks.join(' + ')}</p>}{p.material.source&&<p>起始词：{p.material.source}</p>}<div className="game-proposal-tiles">{p.material.tiles.map(t=><figure key={t.id}><GameMaterialTile tile={t}/><figcaption>{t.label}</figcaption></figure>)}</div><p>答案：{p.material.answer.map(id=>p.material.tiles.find(t=>t.id===id)?.label).join('、')}{p.material.placements&&`；放入：${p.material.slots?.find(s=>s.id===Object.values(p.material.placements!)[0])?.label}`}</p><p className="muted">{p.note}</p><label><input type="checkbox" disabled={busy||!open.includes(id)} checked={selected.includes(id)} onChange={e=>{setSelected(xs=>e.target.checked?[...xs,id]:xs.filter(v=>v!==id));}}/>我已查看并核对题目、图片和答案；孩子熟悉涉及的表达。</label></div></details>;})}</div>
+    <PageControls label="素材核对分页" {...proposalPage.controls}/>
+    <div className="game-proposal-list">{proposals.slice(proposalPage.start,proposalPage.end).map(p=>{const id=key(p),word=words.find(w=>w.id===p.wordId)!;return <details name="game-proposal" key={id} onToggle={e=>{if(e.currentTarget.open)setOpen(previous=>[...new Set([...previous,id])]);}}><summary><b lang="en">{word.term}</b> · {activityTitles[p.kind]} {selected.includes(id)?'· 已核对':ready.includes(id)?'· 发音已备好':''}</summary><div className="game-proposal-content"><p>{p.material.instruction}</p>{p.material.prompt&&<p><strong>题目</strong> {p.material.prompt.text}</p>}{p.material.sentence&&<p>完整句子：{p.material.sentence.join(' ')}</p>}{p.material.chunks&&<p>记忆分块：{p.material.chunks.join(' + ')}</p>}{p.material.source&&<p>起始词：{p.material.source}</p>}<div className="game-proposal-tiles">{p.material.tiles.map(t=><figure key={t.id}><GameMaterialTile tile={t}/><figcaption>{t.label}</figcaption></figure>)}</div><p>答案：{p.material.answer.map(id=>p.material.tiles.find(t=>t.id===id)?.label).join('、')}{p.material.placements&&`；放入：${p.material.slots?.find(s=>s.id===Object.values(p.material.placements!)[0])?.label}`}</p><p className="muted">{p.note}</p><label><input type="checkbox" disabled={busy||!open.includes(id)} checked={selected.includes(id)} onChange={e=>{setSelected(xs=>e.target.checked?[...xs,id]:xs.filter(v=>v!==id));}}/>已核对题目、图片和答案，孩子熟悉这些表达。</label></div></details>;})}</div>
     {!proposals.length&&<p className="muted">当前单词没有新的关系类候选，已确认素材继续保留。</p>}
     <div className="game-preparation-actions"><button className="button secondary compact-button" disabled={busy||!words.length} onClick={()=>void run('prepare')}>补齐配套发音</button><button className="button primary compact-button" disabled={busy||!selected.some(id=>ready.includes(id))} onClick={()=>void run('approve')}>确认使用所选素材</button>{busy&&<button className="text-button" onClick={()=>controller.current?.abort()}>停止准备</button>}</div>
-    <p className="muted">只补缺失发音，使用当前 ElevenLabs 免费额度，不足即停止。拼写、亲子和进阶开关继续按家长设置；每个新轮次自动搭配合适玩法。</p>
+    <p className="muted">只补缺失的发音，ElevenLabs 免费额度不足即停。</p>
     {message&&<p role="status">{message}</p>}{verify&&<ParentGate onClose={()=>setVerify(false)} onUnlock={next=>{onGrant(next);setVerify(false);}}/>}
   </div>;
 }

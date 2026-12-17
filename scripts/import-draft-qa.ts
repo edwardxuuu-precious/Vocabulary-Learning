@@ -1,6 +1,7 @@
+import {copyQaClient} from './preview-assets.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, cp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -11,8 +12,7 @@ import { createServer } from 'vite';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = join(root, 'artifacts', 'import-draft-qa-' + randomUUID());
 await mkdir(fixture, { recursive: true });
-await cp(join(root, 'dist'), join(fixture, 'dist'), { recursive: true });
-await cp(join(root, 'public'), join(fixture, 'public'), { recursive: true });
+const clientDir = await copyQaClient(root, join(root, 'dist'), fixture);
 const index = join(fixture, 'dist', 'index.html');
 await writeFile(index, (await readFile(index, 'utf8')).replace('<body>', '<body><div style="background:#fff1cd;color:#775b21;text-align:center;padding:8px;font:13px sans-serif">隔离工程验收 · 示例词表 · 无云调用 · 不影响正式数据</div>'));
 for (const name of Object.keys(process.env)) if (/(?:API_KEY|SPEECH_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET)$/i.test(name)) delete process.env[name];
@@ -23,7 +23,7 @@ const deny = (name: string): never => { denied[name] = (denied[name] ?? 0) + 1; 
 globalThis.fetch = async () => deny('fetch');
 const none = { configured: false, available: false, status: 'qa_disabled', detail: '仅隔离示例，不连接云服务' };
 const definitions: Record<string, string> = { apple: '苹果', banana: '香蕉', cat: '猫', dog: '狗', jump: '跳跃', happy: '开心的', book: '书', elephant: '大象' };
-const app = createApp({ rootDir: fixture, dataDir: join(fixture, 'data'), chatEnabled: false,
+const app = createApp({ rootDir: root, clientDir, dataDir: join(fixture, 'data'), chatEnabled: false,
   dialogue: { status: async () => none, turn: async () => deny('chat'), cancel() {}, reset: async () => {}, close: async () => {} },
   integrations: { probeIntegrations: async () => ({ speech: none, tts: none, codex: none }), ttsStatus: () => none, getCachedSpeech: async () => undefined,
     enrichVocabulary: async input => {

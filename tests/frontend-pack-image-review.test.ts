@@ -6,6 +6,19 @@ import { packPreparation } from '../src/pack-workflow';
 
 const word = (id: string, extra: Partial<Word> = {}): Word => ({ id, packId: 'p', term: id, meaning: '苹果', imageUrl: `/media/${id}.png`, assetStatus: 'review', imageSource: 'codex', learningVersion: 0, ...extra });
 
+test('approval selections retain exactly the unchanged visible versions for every edit mask and row order',()=>{
+  const changes:Partial<Word>[]=[{term:'edited'},{meaning:'另一个义项'},{imageUrl:'/media/replacement.png'},{learningVersion:1},{packId:'other'},{assetStatus:'generating'}];
+  for(let mask=0;mask<2**changes.length;mask++){
+    const originals=changes.map((_,i)=>word('term'+i));
+    const selected=originals.map(row=>imageReviewSnapshot(row)!);
+    const current=originals.map((row,i)=>mask&(1<<i)?{...row,...changes[i]}:row);
+    const expected=originals.filter((_,i)=>!(mask&(1<<i))).map(row=>row.id).sort();
+    for(const order of [current,current.toReversed()]){
+      assert.deepEqual(reconcileImageSelections('p',order,selected).map(row=>row.wordId).sort(),expected);
+    }
+  }
+});
+
 test('a placeholder, missing picture, draft or already-approved word cannot enter a review snapshot', () => {
   for (const imageUrl of ['', '/assets/placeholder.svg', '/assets/placeholder.svg?v=3', 'https://local/assets/placeholder.svg#preview']) {
     assert.equal(isPreparedImage(imageUrl), false); assert.equal(imageReviewSnapshot(word('a', { imageUrl })), null);

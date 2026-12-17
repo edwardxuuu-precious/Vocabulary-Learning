@@ -1,3 +1,4 @@
+import {isChoiceQuestion} from './assessment-meaning.ts';
 import type {AppState,AssessmentSession} from './contracts.ts';
 import {sameAssessmentWord} from './assessment.ts';
 import {latestAssessmentEvidence} from './learning-evidence.ts';
@@ -5,8 +6,8 @@ import {latestAssessmentEvidence} from './learning-evidence.ts';
 export function parentReviewSummary(state:AppState,now=new Date(state.learningNow??Date.now())){
   const rounds=(state.assessments??[]).filter(s=>s.workflow==='recorded'&&s.submittedAt);
   const stale=(s:AssessmentSession)=>s.items.some(item=>!sameAssessmentWord(state.words.find(w=>w.id===item.word.id&&!w.deletedAt),item.word));
-  const pending=(s:AssessmentSession)=>s.items.filter(i=>i.dimension!=='look'&&!i.reviews?.length).length;
-  const missing=rounds.flatMap(s=>s.items).filter(i=>i.dimension!=='look'&&!i.reviews?.length&&i.response?.recording?.status==='missing').length;
+  const pending=(s:AssessmentSession)=>s.items.filter(i=>!isChoiceQuestion(i)&&!i.reviews?.length).length;
+  const missing=rounds.flatMap(s=>s.items).filter(i=>!isChoiceQuestion(i)&&!i.reviews?.length&&i.response?.recording?.status==='missing').length;
   const suggestions:string[]=[];
   const waiting=rounds.reduce((n,s)=>n+pending(s),0);
   if(waiting)suggestions.push(`还有 ${waiting} 项口头回答待核验；先处理缺音/词义变化，再集中核对本次所见版本。`);

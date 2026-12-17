@@ -29,7 +29,7 @@ class TestStore extends Store {
   }
 }
 
-export function createTestMode(source: Store, imageAvailable: (url: string) => boolean, services?: ChallengeServices) {
+export function createTestMode(source: Store, imageAvailable: (url: string) => boolean, services?: ChallengeServices,localRuntime?:Parameters<typeof createChallengeManager>[0]['localRuntime']) {
   const now = () => source.clock().getTime(), leases = new Map<string, number>();
   let context: ReturnType<typeof open> | undefined;
   function open() {
@@ -37,7 +37,7 @@ export function createTestMode(source: Store, imageAvailable: (url: string) => b
     // Sync before managers inspect or clean up test-only recordings.
     store.syncCatalogue();
     return { store, grants: new AssessmentGrants(now), recordings: createPracticeRecordings(store),
-      challenges: createChallengeManager({ store, dataDir: store.dataDir, imageAvailable, services }) };
+      challenges: createChallengeManager({ store, dataDir: store.dataDir, imageAvailable, services,localRuntime }) };
   }
   return {
     enter() {
@@ -60,7 +60,8 @@ export function createTestMode(source: Store, imageAvailable: (url: string) => b
 
 // Deny shared authoring/restore routes even if a client accidentally requests them in test mode.
 export function allowedTestRoute(route: string, method: string) {
-  if(route==='/api/study')return method==='GET';
+  if(route==='/api/animation/watch')return method==='POST';
+  if(route==='/api/study'||route==='/api/integrations/status')return method==='GET';
   if(['/api/study/start','/api/study/save','/api/sentence-study'].includes(route))return method==='POST';
   if(route==='/api/screen-time')return method==='GET'||method==='POST';
   if(route==='/api/screen-time/unlock')return method==='POST';
@@ -69,6 +70,7 @@ export function allowedTestRoute(route: string, method: string) {
   if (route === '/api/state' || route === '/api/pack-games' || route === '/api/parent-gate') return method === 'GET';
   if (['/api/parent-gate/unlock', '/api/parent-gate/assessment/revoke', '/api/speech/tts', '/api/speech/tts/stream', '/api/speech/stt', '/api/attempts', '/api/session/start', '/api/session/upgrade-experience', '/api/session/end', '/api/session/activity','/api/session/daily-choice','/api/session/save-position','/api/session/review-support', '/api/session/assessment-practice'].includes(route)) return method === 'POST';
   if (route === '/api/session') return method === 'PATCH';
-  if (route === '/api/assessments' || /^\/api\/assessments\/[^/]+(?:\/(actions|responses|recordings|submit|review|retry|audio))?$/.test(route)) return ['GET', 'POST'].includes(method);
+  if (/^\/api\/assessments\/[^/]+\/(recognition|result-audio)$/.test(route)) return method === 'GET';
+  if (route === '/api/assessments' || /^\/api\/assessments\/[^/]+(?:\/(actions|responses|recordings|submit|review|retry|audio|listening))?$/.test(route)) return ['GET', 'POST'].includes(method);
   return (route === '/api/practice-recordings' || /^\/api\/practice-recordings\/[^/]+\/audio$/.test(route)) && ['GET', 'POST'].includes(method);
 }

@@ -1,3 +1,4 @@
+import {restorePreviewMedia} from './restore-preview-media.ts';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -43,6 +44,9 @@ assert.ok(!basicScreens||!scenario&&!simulate&&basicTerm,'七类题面须明确 
 assert.ok(!basicTerm||basicScreens,'--word仅用于明确开启的七类独立题面。');
 const origin=`http://127.0.0.1:${port}`;
 const source=realpathSync(sourceArg),run=join(root,'artifacts','new-learning-entry',resumeRun??`preview-${Date.now()}-${port}`),dataDir=join(run,'data');
+restorePreviewMedia(source);
+if(resumeRun)restorePreviewMedia(dataDir);
+// The selected build supplies only HTML, JS and CSS. The local server reads images from public.
 const readArchive=(folder:string)=>{const db=new DatabaseSync(join(folder,'playroom.sqlite'),{readOnly:true});try{return (db.prepare('SELECT body FROM documents WHERE id=1').get() as {body:string}).body;}finally{db.close();}};
 const readSource=()=>readArchive(source);
 let existing:ReturnType<Store['read']>|undefined;

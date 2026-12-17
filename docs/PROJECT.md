@@ -2,6 +2,8 @@
 
 使用见 [README](../README.md)，产品规则见 [MVP](MVP.md)，当前状态见 [任务树](TASK_TREE.md)，验证见 [验收](ACCEPTANCE.md)。固定展示见 [项目工作台](PROJECT_DASHBOARD.html)，指标/循环/Skill与经验规则见 [业务工作流](PROJECT_WORKFLOW.md)。各文件维护一种事实，不复制阶段日志。[学习优化策略](LEARNING_STRATEGY.html) 保留研究诊断与旧33项定义，其到新业务任务的映射维护在任务树；提案与已实现行为分别表述。
 
+学习、奖励和界面的测试矩阵及独立发布门槛见[逐项测试方案](LEARNING_QUALITY.md)。儿童首页可通过 `GET /api/state?view=learning` 先读取已备好素材的学习档案，服务状态由 `GET /api/integrations/status` 单独核实。默认档案接口仍返回已核实的状态。
+
 ## 固定结构
 
 | 路径 | 职责与保留边界 |
@@ -53,9 +55,25 @@ $childReview = Join-Path $PWD 'artifacts/pasketti-word-preview'
 node --import tsx scripts/auto-oral-preview/server.ts "--source=$PWD/data" "--runtime=$trial" "--python=$trialPython" "--word-model=$wordModel" "--pasketti-runtime=$childReview" --port=8915
 ```
 
-打开 [儿童判音补判试用](http://127.0.0.1:8915/)。`/trial/health` 中 `childReview:true` 表示补判模型已就绪。单词录音由「说完了」或 20 秒上限收尾。只有有效录音待确认时才送入儿童模型复核，结果沿用原题反馈和一次重录的流程。反馈和逐词详情显示可用的识别候选与音素，逐词详情还显示服务端用时。
+打开 [儿童判音补判试用](http://127.0.0.1:8915/)。`/trial/health` 中 `childReview:true` 表示补判模型已就绪。单词录音由「说完了」或 20 秒上限收尾。只对待确认的有效录音运行儿童模型复核。首次确认读错可重读或继续，题面默认收起识别详情。逐词详情保留每次候选、音素、补判结果和服务端用时。
 
 `/trial/health` 的 `wordComparison` 显示整词复核是否已加载。两路音素没有一致确认时，比较开放识别和包含相近词、未知项的词表。两边都支持目标并有关键音证据时可补判通过。两边都明确指向同一相近词且有相应关键音时，将单路音素通过留给复测。
+
+开放识别和含题目词的对照词表都支持同一候选时，儿童模型可同时核对候选词、目标词、目标近音和实际解码。候选明显偏离目标读音且声学复核确认时，返回错读及确认的候选。近音和同音词继续采用原有复核规则。
+
+开放识别偏向五词之外的普通词时，另用五词、目标词近音与未知项核对。同组另一个词须在该对照中领先、与儿童模型的解码音素完整匹配，并明显区别于目标词和目标近音，才可确认错读。逐词详情分别显示初始候选和最终确认的词。
+
+## 正式测试的本机转写
+
+Windows 本机环境使用 `%LOCALAPPDATA%/WordPlayroom/speech-models/assessment`。在该目录用 Python 3.11 建立 `runtime` 虚拟环境，安装 `faster-whisper==1.2.1`。模型存入 `model-medium`（[Systran 修订 08e178d](https://huggingface.co/Systran/faster-whisper-medium/tree/08e178d48790749d25932bbc082711ddcfdfbc4f)）或 `model-small`（[Systran 修订 536b066](https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120)），需有 `model.bin`、`config.json` 和 `tokenizer.json`。
+
+本机交叉复核可在相同虚拟环境安装 `sherpa-onnx==2.0.3`、`vosk==0.3.45`。将 [SenseVoice int8](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07) 的 `model.int8.onnx` 和 `tokens.txt` 放入 `assessment/sense-voice`，Vosk 沿用 `speech-models/vosk-model-small-en-us-0.15`。服务启动后从本地文件载入，中英文按冻结题型识别。缺本机模型时沿用原免费云额度检查。装好本机模型后的单题失败保留为待处理。
+
+维护时运行 `node --import tsx scripts/prepare-assessment-annotations.ts <已提交的测试 ID>` 可针对单轮准备私有建议。命令只读学习数据库、校验原音，并在私有目录保存版本绑定的草稿。家长从集中核验逐题回听时读取草稿，保存首次判断才纳入数据库。
+
+经明确授权的单轮可运行 `node --import tsx scripts/enable-system-assessment.ts <已提交的测试 ID>`。服务按原音的校验值和作答版本本机判定。可选儿童音素模型位于本机 `speech-models/assessment/child-phones`，可独立缺省。口答页主动预载模型。四秒内的单段朗读可采用双模型在两种波形上稳定的转写，或用本机较小的 Whisper 交叉核对。通过仍须有跨模型的佐证，近音沿用词典和音素复核；证据不足走完整模型。四秒内有停顿的独立朗读在同一作答版本内复用分段证据。无有效起句时，整段与末段的两路转写须一致才可单取末词。双路跨波形稳定命中目标可直接通过；其余按所选片段核对，近音争议、声学反证和判错补齐完整识别。保存一段原音就加入独立的快速转写队列，初步候选仅供显示。完整转写与音素核对可和后续题的初听同时进行，每个模型进程依次处理自己的输入。短英文的完整原音可复用相同波形的初步候选，切段和预处理波形独立识别。内存结果绑定题面、作答版本和原音。提交时校验原音，复用已完成或进行中的识别。重开服务后可从已保存的原音继续。系统判定没有云上回退。四秒以内的英文回答同时检查原始波形与预处理波形，按独立模型的一致程度选择整组结果。相同模型的不同输入只计一路，等量证据支持不同回答时保留未确认，独立朗读可按近音规则复核。按词批量转出英美音素，完整对齐词首、音节与重音，只容许一次相近的尾韵变化。一条开放转写必须命中原词，各路可靠候选都须相容。儿童音素模型同时对照自由解码、目标与竞争词的声学似然。正式结果带系统来源，补答创建独立轮次。
+
+对已完成系统判定的轮次运行 `node --import tsx scripts/replay-system-assessment.ts <测试 ID>`，可用相同的本机识别路径补齐逐题候选和原因。命令只读 SQLite 与录音，详情写入私有 `data/assessment-grader/`，按作答版本和录音校验值绑定。明确授权重判时，追加 `--apply-confirmed` 只复判该轮尚未确认的系统口答。可在末尾加上 `--item <题目 ID>` 将复跑限定到一段原音。写入前复核原轮、素材与录音，只把得到佐证的答案追加为系统核验版本，沿用原作答日更新进度。本机 `GET /api/assessments/:id/recognition` 返回当前作答的详情，携带正式判定或原音复跑的来源。逐题播放使用 `GET /api/assessments/:id/result-audio?itemId=…`，限已完成的系统判定口答，服务校验访问来源与对应录音，响应不缓存。家长历史回听通过需要验证的 `/audio` 接口。
 
 ## 技术框架与调用方向
 
@@ -78,7 +96,7 @@ src/ 页面与交互 ── src/api.ts ── server/index.ts 路由/授权
 
 | 功能 | 主要入口 |
 | --- | --- |
-| 页面协调 | `src/main.tsx`、插画主页 `src/entry-home.tsx` / `src/entry-home.css`、`src/learning-hub.tsx`。跨页约束见 [UI 规范](UI_SYSTEM.md)，数值与共用样式在 `src/ui-tokens.css`、`src/ui-system.css`，返回、进度和题目标题在 `src/ui-layout.tsx` |
+| 页面协调 | `src/main.tsx`、插画主页 `src/entry-home.tsx` / `src/playroom-home.css`、`src/learning-hub.tsx`。跨页约束见 [UI 规范](UI_SYSTEM.md)。`src/ui-layout.tsx` 定义共用组件，`src/collection-art.tsx` 定义首页和内页共用的终点旗、双卡和奖杯，`src/ui-tokens.css`、`src/ui-system.css`、`src/ui-components.css` 定义数值和角色样式，`src/playroom-layout.css` 定义页面布局。`scripts/ui-gallery.tsx` 从正式组件生成[组件样板](UI_COMPONENTS.html)。`src/entry-home.css` 仅供隔离流程原型使用 |
 | 基础题面与帮助 | `src/learning-task-frame.tsx` / `.css`统一词图、题目与底部操作；`goal-games.tsx`、`memory-loop.tsx`、`word-introduction-view.tsx`和`repair-task.tsx`接入；`learning-help.tsx` / `task-help.css`提供可滚动的操作示意，沿用原规则键及学习合同 |
 | 学习过程词图 | `src/learning-word-images.css`经`src/child-learning.css`引入，统一完整词图的自然比例、尺寸上限和实际图片边界圆角；保留答题标记及拼图/揭图局部机制，不修改原图片或学习事实 |
 | 项目业务工作台 | `docs/TASK_TREE.md`维护进度，`docs/PROJECT_WORKFLOW.md`定义口径，`docs/BUSINESS_RECORDS.md`登记决策/经验，`docs/ACCEPTANCE.md`维护验证；`scripts/project-dashboard.mjs`校验并生成展示，模板为`scripts/project-dashboard.template.html`；不连接孩子私有数据 |
@@ -93,7 +111,8 @@ src/ 页面与交互 ── src/api.ts ── server/index.ts 路由/授权
 | 新词教学顺序 | `shared/new-word-flow.ts`保护奇数尾词回忆间隔并提供计划覆盖，`shared/learning-policy.ts`冻结meaning-recall-v1新轮次；旧轮恢复不重排 |
 | 操作引导与有限求助 | `shared/learning-guidance.ts`为操作族/负担/核心范围与元数据合同；`src/learning-help.tsx`、`src/learning-help.css`为无答案/音频/麦克风的互动示意及支持面板；`server/store.ts`仅按当前题持久化rules-seen/rules-help，不产生作答或提示。实际词汇帮助仍走原活动规则 |
 | 今日词量与选词 | `shared/daily-learning-choice.ts`、`src/learning-choice.tsx`及`/api/session/daily-choice`保存当日目标/跨天范围和版本；不改家长长期默认与冻结轮次，测试档案隔离 |
-| 家长核验摘要 | `shared/parent-review.ts`和`src/assessment-review.tsx`按待核验/缺音/改义筛选，并从当前合法正式证据给短反馈；原核验/授权合同不变 |
+| 今天学新词 | `shared/study-agenda.ts`按阶段生成候选，`server/study-read-model.ts`绑定当前组与版本，`server/study-execution.ts`和`server/learning-sessions.ts`按确认顺序建组并结束旧组；`src/today-new-words.tsx`负责选阶段与词量，`src/study-hub.tsx`提供当前组续学 |
+| 家长逐题回听 | `server/challenges.ts`保存逐题转写及建议，`server/challenge-state.ts`保存首次人工判断和所见版本；`src/assessment-listening.tsx`独立听音、对照和报告，`src/assessment-review.tsx`承接正式核验 |
 | 复习提醒与恢复 | `shared/review-history.ts`按当前版本/方向读取合法原目标结束，`reviewCompletionTimes`保存真实完成日、`reviewHistory`只读投影供刷新；`shared/learning.ts`统一推荐/概览及普通/弱项目标去重，加练与正式日期独立 |
 | 保存退出与复习补救 | `src/learning-save.tsx`等待实际录音保存并拦截失败；`shared/learning-pause.ts`校验冻结位置/草稿，`shared/round-feedback.ts`只读本轮事实；`shared/review-support.ts`冻结复习方向顺序与有限再试，`src/review-support.tsx`为显式求助及无评分再遇；`server/store.ts`的saveLearningPosition/reviewSupportEvent与HTTP合同同步，测试/孩子档案分别保存 |
 | 整本词表复习与游戏 | `shared/pack-practice.ts`、`shared/pack-games.ts`、`src/word-book-practice.tsx`、`src/word-book-games.tsx`；复用轮次接口，书与玩法快照由 `server/store.ts` 校验保存，`GET /api/pack-games` 返回真实可玩目录 |
@@ -124,10 +143,15 @@ src/ 页面与交互 ── src/api.ts ── server/index.ts 路由/授权
 
 ## 隔离验收与维护
 
+`scripts/preview-assets.ts` 让项目内 `artifacts/` 下的验收构建与本机应用共用公共图片。主应用、测评体验和挑战验收使用同一构建规则。词表验收只复制可编辑的页面和构建资源，客户端目录由服务端工具指定，学习档案与私有媒体仍由各自的 `dataDir` 决定。新词预览加载已有构建时只取页面、脚本和样式。
+
+本地查看可用项目的隔离验收服务或 `node_modules/.bin/vite.cmd preview --outDir artifacts/my-preview`。后者只提供静态预览。移动构建目录前如需包含公共素材，使用 `npm.cmd run build -- --outDir artifacts/export --mode standalone`。历史副本按 [README](../README.md) 中的恢复命令补回原图。
+
 项目工作台使用 `npm.cmd run dashboard`，固定本机入口为 [8790工作台](http://127.0.0.1:8790/PROJECT_DASHBOARD.html)。服务仅绑定回环地址且只读，刷新重新读取任务/流程源；`npm.cmd run dashboard:build` 更新自包含HTML快照，`npm.cmd run dashboard:check` 检查任务字段、依赖/映射、计数和快照同步，已纳入完整检查。来源改动未同步时明确失败，不给静默旧进度。
 
 | 用途 | 入口与前提 |
 | --- | --- |
+| 界面巡检 | `npm.cmd run ui:check` 核对样板与 [静态约束](../scripts/ui-audit/contract.ts)。`npm.cmd run ui:audit` 用本机 Chrome 或 Edge 检查当前源码。入口在 [run.ts](../scripts/ui-audit/run.ts)，[隔离档案](../scripts/ui-audit/fixture.ts) 使用动态回环端口、内存构建和临时数据库。[页面与展开清单](../scripts/ui-audit/surfaces.ts)和[必测状态](../scripts/ui-audit/required.ts)校验实际覆盖。页面与报告的维护见 [持续巡检](UI_SYSTEM.md#持续巡检)。 |
 | 学习大厅、跨批与多轮 | `node --import tsx scripts/learning-hub-qa.ts --port=未占用端口`；独立示例，关闭语音并拒绝云调用 |
 | 学习与测试分离体验 | `node --import tsx scripts/new-learning-preview.ts --source=正式data绝对路径 --dist=隔离构建绝对路径 --port=未占用端口 --journey=已完成原轮次ID`。只读复制原范围，使用正常学习、练习与测试页面。`--resume-run=已有试用目录名` 复用同端口的独立档案。`--english-voice=音频清单目录绝对路径` 加载覆盖该组英文单词及短句的已准备音频。私有原音与云调用隔离 |
 | 原词书基础题面截图 | `node --import tsx scripts/new-learning-preview.ts --source=正式data绝对路径 --dist=已核对构建绝对路径 --port=未占用端口 --basic-screens --word=原词`；只读复制原词书/批准词图/发音缓存，显式开启后`POST /__preview/basic-scene?step=learn`仅切换独立副本的位置与题型；step可取learn、recognize、listen、sound、recall、read、spell。回忆沿用memory-loop的portal题面，拼写仅在副本开启，不复制私有原音、不写正式档案或调用云端 |
@@ -158,3 +182,5 @@ src/ 页面与交互 ── src/api.ts ── server/index.ts 路由/授权
 `npm.cmd run package:project` 输出 `artifacts/project-package/little-word-playroom.zip`、`.sha256` 和包内 `PROJECT_MANIFEST.json`。脚本按源码目录白名单取当前工作区，逐项检查哈希，拒绝打包期间的源文件变化；不含凭据、`data/`、依赖、构建、Git、任务证据和调试 schema。
 
 源码包不是本机实例备份。新环境需单独配置服务、登录、词书和素材；迁移私有数据前停止服务并另行保存，普通学习备份不携带 PIN、授权或原音。
+
+[不变量验收](REGRESSION_INVARIANTS.md)定位生成式用例、历史覆盖索引与形式化证明。

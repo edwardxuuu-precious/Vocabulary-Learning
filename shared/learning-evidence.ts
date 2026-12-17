@@ -1,4 +1,5 @@
-import type { AssessmentAttempt, AssessmentData, AssessmentDimension, LearningAttempt, Word } from './contracts.ts';
+import {isChoiceQuestion,isSentenceChoice} from './assessment-meaning.ts';
+import type { AssessmentAttempt, AssessmentData, AssessmentDimension, AssessmentItem, AssessmentSession, LearningAttempt, Word } from './contracts.ts';
 
 /** Read-only eligibility rules shared by recommendations, parent observations and growth. */
 export const currentWordAttempt = (word: Word, attempt: LearningAttempt) =>
@@ -8,6 +9,11 @@ export const currentWordAttempt = (word: Word, attempt: LearningAttempt) =>
 
 export const isIndependentAnswer = (attempt: LearningAttempt) =>
   attempt.correct && !attempt.hinted && !attempt.practiceOnly && !attempt.sessionPracticeOnly;
+
+export function assessmentEvidenceSource(session:AssessmentSession,item:AssessmentItem):AssessmentAttempt['source']{
+  if(isChoiceQuestion(item))return 'server';
+  return session.oralScoring&&item.reviews?.at(-1)?.source==='system'?'system':'parent';
+}
 
 /** A later review of an older response must not displace a newer response. */
 export function evidenceOrder(a: AssessmentAttempt, b: AssessmentAttempt) {
@@ -30,10 +36,12 @@ export function currentAssessmentAttempts(data: AssessmentData, word: Word, now 
       || !validTime(attempt.createdAt) || attempt.confirmedAt && !validTime(attempt.confirmedAt)
       || Date.parse(attempt.createdAt) < Date.parse(word.learningResetAt ?? '')) return false;
     const session = sessions.get(attempt.sessionId), item = session?.items.find(item => item.id === attempt.itemId);
-    return !!item && item.word.id === word.id && item.word.learningVersion === (word.learningVersion ?? 0)
+    const review=item?.reviews?.at(-1);
+    return !!session && !!item && !isSentenceChoice(item) && item.word.id === word.id && item.word.learningVersion === (word.learningVersion ?? 0)
       && item.word.term === word.term && item.word.meaning === word.meaning
       && item.dimension === attempt.dimension && item.result === attempt.result
-      && attempt.source === (attempt.dimension === 'look' ? 'server' : 'parent');
+      && attempt.source === assessmentEvidenceSource(session,item)
+      && (attempt.source!=='system'||!!review&&review.version===attempt.reviewVersion&&review.at===attempt.confirmedAt);
   }).sort(evidenceOrder);
 }
 

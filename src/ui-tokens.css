@@ -1,21 +1,66 @@
 :root {
+  --ui-word-font: Georgia, "Times New Roman", serif;
+  --ui-display: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --ui-number: Bahnschrift, "Segoe UI", var(--ui-display);
+  --ui-night: #101f42;
+  --ui-cobalt: #3775ee;
+  --ui-sun: #ffcc40;
+  --ui-sunlit: #ffe382;
+  --ui-amber: #eb9011;
+  --ui-hero-action: linear-gradient(175deg,#ffe477,var(--ui-sun) 57%,#ffb526);
+  --ui-hero-shadow: inset 0 2px 0 #fff8bb,0 4px 0 #de7c0e,0 11px 28px #091b474d;
+  --ui-hero-shell: min(1184px,86vw);
+  --ui-cover-yellow: #ffb82e;
+  --ui-cover-blue: #569cff;
+  --ui-tile-test: #8acbff;
+  --ui-tile-library: #bfa8ff;
+  --ui-tile-growth: #ffd36a;
+  --ui-complete: #23ab87;
+  --ui-focus-width: 3px;
+  --ui-hero-height: 68px;
+  --ui-glow: 0 12px 32px #1528521c;
+  --ui-paper: #f5f7fc;
+  --ui-spotlight: radial-gradient(ellipse at 76% 10%, #315ca9 0, transparent 58%), linear-gradient(116deg,#102147,#193c82);
+  --ui-orbit: radial-gradient(circle closest-side, #87dfff66 0%, #68adff22 68%, #ffffff40 69%, transparent 71% 84%, #ffffff22 85%, transparent 87%);
+  --ui-card-light: linear-gradient(120deg, var(--ui-sky), var(--ui-surface-soft) 85%);
+  --ui-speed-mark: linear-gradient(90deg, var(--ui-sun) 23%, transparent 23% 36%, var(--ui-sun) 36% 60%, transparent 60% 73%, var(--ui-sunlit) 73%);
+  --ui-dot-pattern: radial-gradient(#ffffff78 1.2px, transparent 1.6px) 0 0 / 9px 9px;
   --ui-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-  --ui-canvas: #f5f7fc;
+  --ui-canvas: var(--ui-paper);
   --ui-surface: #fff;
   --ui-surface-soft: #eff2fa;
-  --ui-ink: #283a55;
-  --ui-muted: #58677e;
-  --ui-line: #dbe3ef;
-  --ui-divider: #e9edf5;
-  --ui-accent: #5653cf;
-  --ui-accent-hover: #4845bb;
-  --ui-accent-edge: #4340a9;
-  --ui-accent-soft: #efefff;
-  --ui-focus: #6263d1;
+  --ui-ink: var(--ui-night);
+  --ui-muted: #526381;
+  --ui-line: #dce3ef;
+  --ui-divider: #e8edf5;
+  --ui-accent: #254fd7;
+  --ui-accent-hover: #193fb9;
+  --ui-accent-edge: #183f9d;
+  --ui-accent-soft: #e9efff;
+  --ui-focus: #2f6ad4;
   --ui-success: #306c55;
   --ui-warning: #765324;
   --ui-error: #9c4538;
-  --ui-shadow: 0 12px 32px #283a5509;
+  --ui-shadow: 0 3px 6px #243b6704, 0 12px 32px #243b6709;
+  --ui-lift: 0 6px 12px #243b6708, 0 16px 36px #243b6714;
+  --ui-button-shadow: 0 5px 14px #254ba42b, inset 0 1px 0 #ffffff29, inset 0 -2px 0 #0c296355;
+  --ui-gold: #ffb726;
+  --ui-honey: #fff2c9;
+  --ui-sky: #e3f3ff;
+  --ui-mint: #def5ed;
+  --ui-warm: #fffaf0;
+  --ui-card-radius: 22px;
+  --ui-pill: 999px;
+  --ui-ease: 180ms cubic-bezier(.2,.7,.25,1);
+  --ui-space-1: 4px;
+  --ui-space-5: 20px;
+  --ui-space-10: 40px;
+  --ui-space-12: 48px;
+  --ui-scrim: #19274652;
+  --ui-panel-height: 84px;
+  --ui-panel-inset: var(--ui-space-6);
+  --ui-contrast-line: #ffffff54;
+  --ui-contrast-fill: #ffffff18;
   --ui-elevation: 0 20px 64px #26395026;
 
   --ui-space-2: 8px;
@@ -24,30 +69,41 @@
   --ui-space-6: 24px;
   --ui-space-8: 32px;
   --ui-gutter: var(--ui-space-6);
-  --ui-shell: min(1060px, calc(100% - 2 * var(--ui-gutter)));
+  --ui-shell: min(1076px, calc(100% - 2 * var(--ui-gutter)));
   --ui-page-top: 28px;
   --ui-panel-padding: clamp(20px, 3.5vw, 36px);
   --ui-panel-radius: 28px;
-  --ui-control-radius: 14px;
+  --ui-control-radius: 16px;
   --ui-field-radius: 12px;
   --ui-touch: 44px;
   --ui-control-height: 48px;
   --ui-primary-height: 56px;
 
-  --ui-page-title: 36px;
+  --ui-page-title: 40px;
   --ui-task-title: 28px;
   --ui-section-title: 22px;
   --ui-body: 16px;
   --ui-caption: 14px;
 }
 
+@media (min-width: 901px) and (max-height: 719px) {
+  .app .parent-studio:has(.prep-import, .pack-editor, .image-review-panel),
+  .app .sentence-shell {
+    --ui-page-top: var(--ui-space-5);
+    --ui-panel-padding: var(--ui-space-6);
+  }
+}
+
 @media (max-width: 700px) {
   :root {
+    --ui-panel-height: 72px;
+    --ui-panel-inset: var(--ui-space-4);
     --ui-gutter: var(--ui-space-4);
     --ui-page-top: 20px;
     --ui-panel-padding: 20px;
     --ui-panel-radius: 22px;
     --ui-page-title: 28px;
+    --ui-card-radius: 18px;
     --ui-task-title: 24px;
     --ui-section-title: 20px;
   }

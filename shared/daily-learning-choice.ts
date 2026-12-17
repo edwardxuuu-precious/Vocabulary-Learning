@@ -1,6 +1,7 @@
+import {learningDay as formatLearningDay} from './learning-day.ts';
 import type {AppState,Word} from './contracts.ts';
 export interface DailyLearningChoice {day:string;revision:number;goal:number;wordIds?:string[];wordVersions?:Record<string,number>}
-export const choiceDay=(now:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+export const choiceDay = formatLearningDay;
 export function todayLearningChoice(data:{dailyLearningChoice?:DailyLearningChoice},now:Date){return data.dailyLearningChoice?.day===choiceDay(now)?data.dailyLearningChoice:undefined;}
 export function validDailyLearningChoice(value:unknown,words:Word[]):value is DailyLearningChoice {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;

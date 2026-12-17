@@ -5,6 +5,7 @@ import { link, mkdir, open, realpath, unlink, writeFile } from 'node:fs/promises
 import { isAbsolute, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ServiceStatus } from '../../shared/contracts.ts';
+import type { PronunciationComparison } from '../../shared/system-assessment.ts';
 import type { TtsInput } from './elevenlabs.ts';
 import { IntegrationError, throwIfAborted } from './errors.ts';
 import { validateTtsInput, type TtsResult } from './speech.ts';
@@ -14,7 +15,14 @@ const maxAudioBytes = 2_000_000;
 const runtimePath = (dataDir: string) => join(dataDir, 'nova-voice');
 const settingsPath = (dataDir: string) => join(runtimePath(dataDir), 'settings.json');
 const audioFolder = (dataDir: string) => join(dataDir, 'speech', 'nova-v1');
-const key = (text: string) => createHash('sha256').update(text).digest('hex') + '.mp3';
+const wordForms: Record<string, { phones: string; lastWord?: boolean }> = JSON.parse(
+  readFileSync(new URL('../../scripts/nova-voice/word-forms.json', import.meta.url), 'utf8'));
+function key(text: string, original = false) {
+  const term = text.toLowerCase();
+  const form = !original && Object.hasOwn(wordForms, term) ? wordForms[term] : undefined;
+  const recipe = form ? [text, form.phones, form.lastWord ? 'tail-v1' : 'word-v1'].join('\n') : text;
+  return createHash('sha256').update(recipe).digest('hex') + '.mp3';
+}
 let pending: Promise<void> = Promise.resolve();
 
 export function usesNova(input: Pick<TtsInput, 'locale' | 'dataDir'>) {
@@ -35,17 +43,40 @@ export function novaStatus(dataDir: string): ServiceStatus {
     detail: ready ? '英文单词和短句使用 Nova 美式女声，家长备课时在本机生成。' : '已有 Nova 缓存可播放，准备新发音需要恢复本机语音工具。' };
 }
 
+/** Compare spellings only. Recognition has already finished and receives no suggested words. */
+export async function compareEnglishPronunciations(dataDir:string,target:string,heard:string[],signal:AbortSignal){
+  const matches=new Map<string,PronunciationComparison>();
+  if(!heard.length||heard.length>6||![target,...heard].every(word=>/^[a-z]{1,48}$/.test(word)))return matches;
+  const python=localPython(dataDir);
+  if(!python)return matches;
+  const root=await realpath(dataDir).catch(()=>undefined);
+  if(!root)return matches;
+  const runtime=runtimePath(root);
+  if(await realpath(runtime).catch(()=>undefined)!==runtime)return matches;
+  const script=fileURLToPath(new URL('../../scripts/nova-voice/compare-pronunciation.py',import.meta.url));
+  const env={SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,TEMP:process.env.TEMP,TMP:process.env.TMP};
+  const raw=await new Promise<string>(resolve=>execFile(python,['-I','-X','utf8',script,runtime,target,...heard],
+    {signal,env,timeout:8000,windowsHide:true,maxBuffer:4096},(err,stdout)=>resolve(err?'':stdout.trim())));
+  throwIfAborted(signal);
+  let rows;
+  try{rows=JSON.parse(raw);}catch{return matches;}
+  for(const word of heard){
+    const row=rows?.[word];
+    if((row?.kind==='near'||row?.kind==='same')&&['en-US','en-GB'].includes(row.accent))matches.set(word,row);
+  }
+  return matches;
+}
+
 function isMp3(bytes: Buffer) {
   return bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
 }
 
-export async function getNovaCache(input: TtsInput) {
-  const text = validateTtsInput(input).text;
-  const path = join(audioFolder(input.dataDir), key(text));
+async function readCachedFile(dataDir: string, filename: string) {
+  const path = join(audioFolder(dataDir), filename);
   try {
     // A local archive may use a different root, but a speech file must stay inside its own cache directory.
-    const dataRoot = await realpath(input.dataDir);
-    if (await realpath(path) !== join(audioFolder(dataRoot), key(text))) return;
+    const dataRoot = await realpath(dataDir);
+    if (await realpath(path) !== join(audioFolder(dataRoot), filename)) return;
     const file = await open(path, 'r');
     try {
       const stat = await file.stat();
@@ -54,6 +85,15 @@ export async function getNovaCache(input: TtsInput) {
       if ((await file.read(header, 0, 3, 0)).bytesRead === 3 && isMp3(header)) return path;
     } finally { await file.close(); }
   } catch { /* An absent or unreadable file remains a cache miss. */ }
+}
+
+export async function getNovaCache(input: TtsInput) {
+  const text = validateTtsInput(input).text;
+  const filename = key(text);
+  const latest = await readCachedFile(input.dataDir, filename);
+  if (latest || filename === key(text, true)) return latest;
+  // A restored archive may have only its original prepared audio.
+  return readCachedFile(input.dataDir, key(text, true));
 }
 
 function render(python: string, dataDir: string, text: string, signal?: AbortSignal) {
@@ -73,11 +113,12 @@ function render(python: string, dataDir: string, text: string, signal?: AbortSig
 export async function synthesizeNova(input: TtsInput): Promise<TtsResult> {
   throwIfAborted(input.signal);
   const text = validateTtsInput(input).text;
-  const hit = await getNovaCache(input);
+  const filename = key(text);
+  const hit = await readCachedFile(input.dataDir, filename);
   if (hit) return { filePath: hit, mode: 'api', cached: true, costCny: 0 };
   const request = pending.then(async (): Promise<TtsResult> => {
     throwIfAborted(input.signal);
-    const existing = await getNovaCache(input);
+    const existing = await readCachedFile(input.dataDir, filename);
     if (existing) return { filePath: existing, mode: 'api', cached: true, costCny: 0 };
     const python = localPython(input.dataDir);
     if (!python) throw new IntegrationError('NOVA_RUNTIME_MISSING', '本机 Nova 准备工具尚未就绪。');
@@ -95,14 +136,14 @@ export async function synthesizeNova(input: TtsInput): Promise<TtsResult> {
       await mkdir(folder, { recursive: true });
       if (await realpath(folder) !== folder) throw new IntegrationError('NOVA_CACHE_INVALID', '本机发音缓存目录无效。');
     }
-    const target = join(audioFolder(dataRoot), key(text));
+    const target = join(audioFolder(dataRoot), filename);
     const temporary = join(folder, `${randomUUID()}.tmp`);
     try {
       await writeFile(temporary, bytes, { flag: 'wx' });
       throwIfAborted(input.signal);
       try { await link(temporary, target); }
       catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !await getNovaCache(input)) throw error;
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !await readCachedFile(input.dataDir, filename)) throw error;
         return { filePath: target, mode: 'api', cached: true, costCny: 0 };
       }
       return { filePath: target, mode: 'api', cached: false, costCny: 0 };

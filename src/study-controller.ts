@@ -4,13 +4,18 @@ import {sentenceKey} from '../shared/sentence-study';
 import type {StudyStartRequest,StudyStartResponse} from '../shared/study-execution';
 import {post,ApiRequestError} from './api';
 
-export type StudyIntent=Pick<StudyStartRequest,'purpose'|'action'|'sessionId'|'activityId'|'wordIds'|'assessmentId'>;
+export type StudyIntent=Pick<StudyStartRequest,'purpose'|'action'|'sessionId'|'activityId'|'wordIds'|'assessmentId'|'packId'>;
+export function studyStartPlanId(state:AppState,intent:StudyIntent){
+  return intent.action==='new'&&intent.wordIds?state.study?.newLearning?.planId:state.study?.plans[intent.purpose].planId;
+}
 export async function startStudy(state:AppState,intent:StudyIntent,requestId:string,planId?:string){
   if(!state.study)throw new ApiRequestError('学习安排尚未准备好，请刷新重试。');
-  const body:StudyStartRequest={...intent,version:1,mode:state.study.mode,planId:planId??state.study.plans[intent.purpose].planId,requestId};
+  const selectedPlan=planId??studyStartPlanId(state,intent);
+  if(!selectedPlan)throw new ApiRequestError('学习安排尚未准备好，请刷新重试。');
+  const body:StudyStartRequest={...intent,version:1,mode:state.study.mode,planId:selectedPlan,requestId};
   return post<StudyStartResponse&{state:AppState}>('/api/study/start',body);
 }
-export function studyScreen(hash:string){return hash.startsWith('#challenge/')?'assessment':hash==='#study-usage'?'study-usage':hash==='#play'?'play':hash==='#learn'?'hub':hash==='#review'?'review':'home';}
+export function studyScreen(hash:string){return hash.startsWith('#challenge/')?'assessment':hash==='#new-group'?'new-group':hash==='#study-usage'?'study-usage':hash==='#play'?'play':hash==='#learn'?'hub':hash==='#review'?'review':'home';}
 export function savedUsageWords(){try{const ids=JSON.parse(sessionStorage.getItem(`study-usage:${testModeActive?'test':'child'}`)??'[]');return Array.isArray(ids)&&ids.length<=40&&ids.every(id=>typeof id==='string')?ids:[];}catch{return [];}}
 export function savedUsageFollowUp(){try{const ids=JSON.parse(sessionStorage.getItem(`study-usage-follow-up:${testModeActive?'test':'child'}`)??'[]');return Array.isArray(ids)&&ids.length<=40&&ids.every(id=>typeof id==='string')?ids:[];}catch{return [];}}
 export function saveUsageWords(ids:string[],mode:'child'|'test',followUp=ids){try{sessionStorage.setItem(`study-usage:${mode}`,JSON.stringify(ids));sessionStorage.setItem(`study-usage-follow-up:${mode}`,JSON.stringify(followUp));}catch{}}

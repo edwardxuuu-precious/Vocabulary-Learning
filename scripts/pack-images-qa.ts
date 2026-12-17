@@ -1,7 +1,8 @@
+import {copyQaClient} from './preview-assets.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,7 +16,7 @@ const inside=(base:string,file:string)=>{const p=relative(base,file);return p!==
 const dist=realpathSync(resolve(root,arg));assert.ok(inside(root,dist));
 const fixtureRoot=join(root,'artifacts','pack-images-qa-'+randomUUID()),dataDir=join(fixtureRoot,'data');
 await mkdir(join(dataDir,'speech','fixture'),{recursive:true});
-await cp(join(root,'public'),join(fixtureRoot,'public'),{recursive:true});await cp(dist,join(fixtureRoot,'dist'),{recursive:true});
+const clientDir=await copyQaClient(root,dist,fixtureRoot);
 const html=await readFile(join(fixtureRoot,'dist','index.html'),'utf8');await writeFile(join(fixtureRoot,'dist','index.html'),html.replace('<body>','<body><div style="background:#fff0b9;padding:8px;text-align:center;color:#5b4529;font-size:14px">隔离功能验收 · 模拟生图，仅本机测试PNG · 发音复用已缓存MP3 · 外网已封锁</div>'));
 for(const name of Object.keys(process.env))if(/(?:API_KEY|SPEECH_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET)$/i.test(name))delete process.env[name];
 const load=process.loadEnvFile;process.loadEnvFile=()=>{};const{createApp}=await import('../server/index.ts');process.loadEnvFile=load;
@@ -36,7 +37,7 @@ const vocabulary:Record<string,ImportRow>={
   moon:{term:'moon',meaning:'月亮',partOfSpeech:'noun',pictureHint:'夜空一轮大月亮，没有文字',usageNote:''},
   light:{term:'light',meaning:'轻的',partOfSpeech:'adjective',pictureHint:'一片轻轻飘起的羽毛，对比压弯地面的石头，没有文字',usageNote:'另有光和点亮的意思，本次选形容词轻的。'},
 };
-const app=createApp({rootDir:fixtureRoot,dataDir,chatEnabled:false,
+const app=createApp({rootDir:root,clientDir,dataDir,chatEnabled:false,
   dialogue:{status:async()=>no,turn:async()=>deny('chat'),cancel(){},reset:async()=>{},close:async()=>{}},
   integrations:{probeIntegrations:async()=>({speech:tts,tts,codex,stt:no}),ttsStatus:()=>tts,
     enrichVocabulary:async input=>{vocabularyCalls.push(input.rows.map(row=>row.term));await new Promise<void>((done,reject)=>{const timer=setTimeout(done,input.rows.some(row=>row.term==='moon')?30000:700);input.signal?.addEventListener('abort',()=>{clearTimeout(timer);reject(Object.assign(Error('模拟取消词义补全'),{code:'CANCELLED'}));},{once:true});});return input.rows.map(row=>{const value=vocabulary[row.term];assert.ok(value,'QA只支持明确测试词条');return{...value,...(row.meaning?{meaning:row.meaning}:{}),...(row.partOfSpeech?{partOfSpeech:row.partOfSpeech}:{})};});},

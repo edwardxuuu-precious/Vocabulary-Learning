@@ -85,16 +85,16 @@
 .app.screen-play .goal-read .goal-revealed img { width: auto; height: auto; max-height: 120px; }
 
 /* Game cards keep their answer borders and marks; concealed fragments stay concealed. */
-.app.screen-play .game-page img:where(:not(.mascot):not(.batch-peek img)) {
+.app.screen-play .game-page img:where(:not(.mascot):not(.batch-cover-grid img)) {
   display: block;
   object-fit: contain;
   border-radius: var(--word-thumbnail-radius);
 }
-.app.screen-play .game-page :is(.extra-memory-picture:has(img), .extra-think-picture, .batch-main-picture) {
+.app.screen-play .game-page :is(.extra-memory-picture:has(img), .batch-main-picture) {
   padding: 0;
   overflow: hidden;
 }
-.app.screen-play .game-page :is(.extra-memory-picture, .extra-think-picture, .batch-main-picture) > img {
+.app.screen-play .game-page :is(.extra-memory-picture, .batch-main-picture) > img {
   width: auto;
   height: auto;
   max-width: 100%;
@@ -128,12 +128,6 @@
 .app.screen-play .game-page .extra-wire-row { --game-word-image-size: 52px; }
 .app.screen-play .game-page .extra-gate-scene { --game-word-image-size: 170px; }
 .app.screen-play .game-page .game-truck { --game-word-image-size: 44px; }
-.app.screen-play .game-page .game-portal-window > img {
-  width: auto;
-  height: auto;
-  max-width: 74%;
-  max-height: 74%;
-}
 .app.screen-play .game-page :is(.batch-slots, .batch-route-tile) img {
   width: auto;
   height: auto;
@@ -171,7 +165,8 @@
 .app.screen-assessment :is(.quest-picture-choices, .assessment-picture-choices) > button {
   overflow: hidden;
 }
-.app.screen-assessment :is(.quest-picture-choices img, .quest-word-picture > img,
+/* Task choices use the square image area in ui-interiors.css so letter labels align. */
+.app.screen-assessment :is(.quest-word-picture > img,
   .quest-selected-preview img, .assessment-picture-choices img, .assessment-practice-picture) {
   display: block;
   width: auto;

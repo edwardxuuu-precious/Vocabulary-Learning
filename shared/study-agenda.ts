@@ -83,7 +83,29 @@ function groupGoals(data:LearningData,group:NewWordGroup,profiles:WordLearningPr
   return tests.filter(goal=>ids.has(goal.wordId));
 }
 
+/** Recreate a postponed target from the frozen lesson; completing or changing its sense retires it. */
+export function deferredRecallDates(data:LearningData,profiles:WordLearningProfile[],history:ReviewCompletion[],now:Date){
+  const due=new Map<string,number>();
+  const byId=new Map(profiles.map(profile=>[profile.wordId,profile]));
+  for(const session of wordLearningSessions(data)){
+    if(session.learningPolicy?.teachingSequence!=='spaced-recall-v2'||!session.completedAt||session.endReason==='replaced')continue;
+    const at=Date.parse(session.completedAt);
+    if(!Number.isFinite(at)||at>now.getTime()||assessmentDay(new Date(at))>=assessmentDay(now))continue;
+    for(const task of session.tasks??[]){
+      if(task.mode!=='new'||task.steps.includes('recall')||!session.completedWordIds.includes(task.wordId))continue;
+      const p=byId.get(task.wordId),snapshot=session.activities?.find(a=>a.wordId===task.wordId)?.word;
+      if(!p?.available||!snapshot||snapshot.learningVersion!==p.learningVersion||snapshot.term!==p.term||snapshot.meaning!==p.meaning||snapshot.imageUrl!==p.imageUrl
+        ||p.coverage.usage==='needs-teaching'||p.abilities.recall.pendingReview||p.abilities.recall.judgment&&Date.parse(p.abilities.recall.judgment.at)>=at)continue;
+      if(history.some(row=>row.wordId===task.wordId&&row.learningVersion===p.learningVersion&&row.outcome==='practiced'
+        &&reviewGoal(row.step)==='recall'&&Date.parse(row.completedAt)>=at&&Date.parse(row.completedAt)<=now.getTime()))continue;
+      due.set(task.wordId,Math.max(at,due.get(task.wordId)??0));
+    }
+  }
+  return due;
+}
+
 function interleavedGoals(data:LearningData,profiles:WordLearningProfile[],history:ReviewCompletion[],completions:ReviewCompletion[],now:Date,limit:number):StudyAgendaGoal[]{
+  const deferred=deferredRecallDates(data,profiles,history,now);
   const lastReview=new Map<string,number>();
   for(const row of history)lastReview.set(row.wordId,Math.max(lastReview.get(row.wordId)??0,Date.parse(row.completedAt)));
   const candidates=profiles.filter(profile=>profile.available&&profile.encountered).flatMap(profile=>{
@@ -91,9 +113,10 @@ function interleavedGoals(data:LearningData,profiles:WordLearningProfile[],histo
       const row=profile.abilities[ability];
       if(row.pendingReview||ability==='spell'&&!data.settings.spellingEnabled||ability==='recall'&&profile.coverage.usage==='needs-teaching')return [];
       const weak=profile.next.action==='practice'&&profile.next.abilities.includes(ability);
-      const due=Date.parse(row.nextDueAt??'');
+      const postponed=ability==='recall'?deferred.get(profile.wordId):undefined;
+      const due=postponed??Date.parse(row.nextDueAt??'');
       if(!weak&&!(due<=now.getTime()))return [];
-      const goal=studyGoal(profile,'consolidate',[goalStep(ability)],ability,1,weak?'穿插复习仍需巩固的方向。':'穿插复习已到期的方向。');
+      const goal=studyGoal(profile,'consolidate',[goalStep(ability)],ability,1,postponed?'上次认识过，今天先试着自己想。':weak?'穿插复习仍需巩固的方向。':'穿插复习已到期的方向。');
       return reviewedToday(goal,completions)?[]:[{goal,weak,date:weak?Date.parse(row.judgment!.at):due}];
     });
     return targets;
@@ -107,27 +130,80 @@ function interleavedGoals(data:LearningData,profiles:WordLearningProfile[],histo
   return [...selected.values()];
 }
 
+function newWordGoal(data:LearningData,now:Date){
+  return todayLearningChoice(data,now)?.goal??data.settings.dailyNewWords;
+}
+
+function remainingNewWords(data:LearningData,now:Date,profiles:WordLearningProfile[]){
+  const day=assessmentDay(now);
+  const samples=new Set(data.packs.filter(pack=>pack.isSample).map(pack=>pack.id));
+  const introduced=profiles.filter(profile=>!samples.has(profile.packId)&&profile.firstEncounterAt&&assessmentDay(new Date(profile.firstEncounterAt))===day).length;
+  return Math.max(0,newWordGoal(data,now)-introduced);
+}
+
+/** The explicit new-words entry is independent of the current group's next verification step. */
+export function todayNewLearning(data:LearningData,now:Date,profiles:WordLearningProfile[]){
+  const interruptedWordIds=new Set(wordLearningSessions(data)
+    .filter(session=>!session.completedAt&&(!session.suspendedAt||session.endReason==='replaced')&&Date.parse(session.startedAt)<=now.getTime())
+    .flatMap(session=>(session.tasks??[]).filter(task=>task.mode==='new'&&!session.completedWordIds.includes(task.wordId)).map(task=>task.wordId)));
+  const unlearned=profiles.filter(profile=>!profile.encountered
+    ||interruptedWordIds.has(profile.wordId)&&!profile.initialLearningComplete&&!profile.formal.passed)
+    .sort((a,b)=>Number(interruptedWordIds.has(a.wordId))-Number(interruptedWordIds.has(b.wordId)));
+  const candidateIds=unlearned.filter(profile=>profile.available).map(profile=>profile.wordId);
+  const remaining=remainingNewWords(data,now,profiles);
+  const suggested=remaining||newWordGoal(data,now);
+  const packs=data.packs.filter(pack=>pack.enabled&&!pack.isSample&&!pack.deletedAt).map(pack=>{
+    const packWords=unlearned.filter(profile=>profile.packId===pack.id);
+    const ids=packWords.filter(profile=>profile.available).map(profile=>profile.wordId);
+    return {
+      packId:pack.id,title:pack.title,candidateIds:ids,wordIds:ids.slice(0,suggested),
+      emptyReason:ids.length?'':packWords.length?'新词素材在准备中':'这份词表的新词已学完',
+    };
+  });
+  return {
+    day:assessmentDay(now),
+    candidateIds,
+    wordIds:candidateIds.slice(0,remaining),
+    emptyReason:remaining===0?'今日新词目标已完成':candidateIds.length?'':'暂无已准备好的新词',
+    packs,
+  };
+}
+
+export function newLearningGoals(data:LearningData,now:Date,profiles:WordLearningProfile[],wordIds:string[]){
+  const byId=new Map(profiles.map(profile=>[profile.wordId,profile]));
+  const words=new Map(data.words.map(word=>[word.id,word]));
+  const selected=new Set(wordIds);
+  const history=routineReviewCompletions(data,now);
+  const completions=history.filter(row=>assessmentDay(new Date(row.completedAt))===assessmentDay(now));
+  return [
+    ...wordIds.map(id=>studyGoal(byId.get(id)!,'introduce',newWordSteps(words.get(id)!,data.settings.spellingEnabled))),
+    ...interleavedGoals(data,profiles.filter(profile=>!selected.has(profile.wordId)),history,completions,now,Math.min(2,Math.ceil(wordIds.length/2),data.settings.dailyReviewWords)),
+  ];
+}
+
 /** Pure shadow planning: never completes or edits a legacy target and never calls a provider. */
 export function buildStudyAgenda(data:LearningData,{now=new Date(),purpose='today',maxUnits}:{now?:Date;purpose?:AgendaPurpose;maxUnits?:number}={},suppliedProfiles?:WordLearningProfile[]):StudyAgenda{
   if(!Number.isFinite(now.getTime()))throw new Error('需要有效的计划时间。');
   if(!['learn','review','today'].includes(purpose))throw new Error('学习目的无效。');
   const budget=maxUnits??Math.max(1,Math.floor(data.settings.sessionMinutes*60/SECONDS_PER_LEARNING_TASK));
   if(!Number.isInteger(budget)||budget<0||budget>10000)throw new Error('任务预算需要是0至10000的整数。');
-  const profiles=suppliedProfiles??wordLearningProfiles(data,now),day=assessmentDay(now),choice=todayLearningChoice(data,now);
+  const profiles=suppliedProfiles??wordLearningProfiles(data,now),day=assessmentDay(now);
   // The daily quantity expires; the explicitly chosen scope persists across days, matching the current entry contract.
   const focus=data.learningTaskPolicy===1?undefined:data.dailyLearningChoice?.wordIds??data.lessonPlan?.focusWordIds,versions=data.dailyLearningChoice?.wordIds?data.dailyLearningChoice.wordVersions:data.lessonPlan?.wordVersions;
   const scopeChanged=!!focus&&focus.some(id=>!data.words.some(word=>word.id===id&&(versions?.[id]===undefined||(word.learningVersion??0)===versions[id])));
-  const samplePacks=new Set(data.packs.filter(pack=>pack.isSample).map(pack=>pack.id));
-  const introducedToday=new Set(profiles.filter(profile=>!samplePacks.has(profile.packId)&&profile.firstEncounterAt&&assessmentDay(new Date(profile.firstEncounterAt))===day).map(profile=>profile.wordId));
-  const newLimit=Math.max(0,(choice?.goal??data.settings.dailyNewWords)-introducedToday.size),reviewLimit=data.settings.dailyReviewWords;
+  const newLimit=remainingNewWords(data,now,profiles),reviewLimit=data.settings.dailyReviewWords;
   const order=new Map(data.words.map((word,index)=>[word.id,index]));
   const learningGroup=data.learningTaskPolicy===1&&purpose!=='review'?latestNewWordGroup(data,now,profiles):undefined;
   const locked=!!learningGroup&&learningGroup.mastered<learningGroup.wordIds.length;
   const groupPlan=locked&&purpose==='learn';
   const reviewHistory=routineReviewCompletions(data,now);
   const completions=reviewHistory.filter(row=>assessmentDay(new Date(row.completedAt))===day);
+  const postponed=purpose==='review'||purpose==='today'?deferredRecallDates(data,profiles,reviewHistory,now):new Map<string,number>();
   const candidates=groupPlan?groupGoals(data,learningGroup,profiles,completions):profiles.filter(profile=>profile.available).flatMap(profile=>{
-    const goals=goalsFor(profile,data,purpose);return goals.filter(goal=>{
+    const goals=goalsFor(profile,data,purpose);
+    if(postponed.has(profile.wordId)&&!goals.some(g=>g.kind==='continue'||g.ability==='recall'))
+      goals.push(studyGoal(profile,'consolidate',['recall'],'recall',1,'上次认识过，今天先试着自己想。'));
+    return goals.filter(goal=>{
       const fresh=goal.kind==='introduce';
       if(goal.kind==='continue'&&purpose!=='today'&&goal.savedTarget?.entry!==purpose)return false;
       return !(purpose==='learn'&&!fresh&&!['continue','teach-usage'].includes(goal.kind)||purpose==='review'&&fresh)&&(!fresh||!focus||focus.includes(profile.wordId));

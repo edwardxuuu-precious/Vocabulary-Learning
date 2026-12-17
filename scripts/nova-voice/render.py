@@ -11,8 +11,9 @@ import sys
 RATE = 24000
 FRAME = 240
 SPEED = {'word': .89, 'sentence': .92}
+WORD_FORMS = json.loads(Path(__file__).with_name('word-forms.json').read_text(encoding='utf-8'))
 ISOLATED = {
-    'a': 'ˈeɪ', 'am': 'ˈæm', 'and': 'ˈænd', 'are': 'ˈɑɹ', 'at': 'ˈæt',
+    'a': 'ˈeɪ', 'am': 'ˈæm', 'are': 'ˈɑɹ', 'at': 'ˈæt',
     'but': 'bˈʌt', 'for': 'fˈɔɹ', 'the': 'ðˈiː', 'to': 'tˈuː',
 }
 SENTENCE_FORMS = {
@@ -85,10 +86,15 @@ def main():
         text = row['text']
         if not isinstance(text, str) or not text or len(text) > 500 or text != text.strip():
             raise ValueError('Invalid Nova text')
-        kind = row.get('kind') or ('sentence' if any(mark in text for mark in ',.!?') or len(text.split()) >= 4 else 'word')
+        form = WORD_FORMS.get(text.lower())
+        kind = 'word' if form else row.get('kind') or ('sentence' if any(mark in text for mark in ',.!?') or len(text.split()) >= 4 else 'word')
         speed = SPEED[kind]
         spoken = text[:-1] + '!' if text in UPBEAT else text
         explicit = SENTENCE_FORMS.get(text) if kind == 'sentence' else ISOLATED.get(text.lower())
+        if form:
+            explicit = form['phones']
+            if form.get('lastWord'):
+                speed = SPEED['sentence']
         clauses = [explicit] if explicit else [''.join(part) for part in phonemizer.phonemize('en-us', spoken)]
         clips = []
         for clause in clauses:
@@ -102,6 +108,17 @@ def main():
         if not clips:
             raise ValueError('No pronounceable English text')
         audio = np.concatenate(clips)
+        if form and form.get('lastWord'):
+            # The fixed carrier stabilizes short vowels. Export only the word after the pause.
+            frames = np.pad(audio, (0, -len(audio) % FRAME)).reshape(-1, FRAME)
+            rms = np.sqrt(np.mean(frames**2, axis=1))
+            voiced = np.flatnonzero(rms > max(.003, rms.max() * .035))
+            pauses = [(a, b) for a, b in zip(voiced, voiced[1:])
+                      if b - a >= 7 and a - voiced[0] >= 10 and voiced[-1] - b >= 12]
+            if not pauses:
+                raise ValueError('Could not isolate the final word')
+            a, b = max(pauses, key=lambda pause: pause[1] - pause[0])
+            audio = np.pad(audio[((a + b) // 2) * FRAME:], (RATE // 20, 0))
         encoder = lameenc.Encoder()
         encoder.set_in_sample_rate(RATE)
         encoder.set_channels(1)
@@ -118,7 +135,10 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     count = 0
     for row in rows:
-        key = hashlib.sha256(row['text'].encode()).hexdigest()
+        text = row['text']
+        form = WORD_FORMS.get(text.lower())
+        key_text = '\n'.join([text, form['phones'], 'tail-v1' if form.get('lastWord') else 'word-v1']) if form else text
+        key = hashlib.sha256(key_text.encode()).hexdigest()
         path = output / (key + '.mp3')
         if not path.is_file():
             sound = utterance(row)

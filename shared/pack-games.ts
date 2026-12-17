@@ -17,6 +17,15 @@ export function fixedPackGame(words:Word[], kind:GameKind, options:GamePlanOptio
     while(targets.length<size){const index=remaining.findIndex(word=>targets.every(other=>distinct(word,other)));if(index<0)break;targets.push(remaining.splice(index,1)[0]);}
     if(pairedGame(kind)&&targets.length!==2)continue;
     const members=[...targets];
+    // A paired board can also reference a third approved word as a distractor.
+    // It belongs in the material lookup, never in the pair to be completed.
+    if(pairedGame(kind)&&definition.batch){
+      const refs=targets[0].gameMaterials?.[kind]?.wordIds??[];
+      for(const id of refs){
+        const extra=pool.find(w=>w.id===id);
+        if(extra&&members.length<3&&members.every(w=>distinct(w,extra)))members.push(extra);
+      }
+    }
     for(const word of pool){if(members.length>=Math.max(size,definition.minWords))break;if(members.every(other=>distinct(word,other)))members.push(word);}
     const tasks:LearningTask[]=members.map(word=>({wordId:word.id,mode:'review',steps:[definition.step]}));
     const targetIds=new Set(targets.map(word=>word.id));

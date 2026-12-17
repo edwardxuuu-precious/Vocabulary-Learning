@@ -19,6 +19,49 @@ async function fixture(extra = {}, rootDir?:string) {
   return { ...app, call, base:`http://127.0.0.1:${port}`, cleanup:async () => { await app.close(); if (dataDir.startsWith(path.join(os.tmpdir(),'word-api-'))) rmSync(dataDir,{recursive:true,force:true}); } };
 }
 
+test('cached learning can open while an unrelated provider check is unresolved, without claiming readiness',async()=>{
+  let resolve!: (value:typeof status)=>void,calls=0;
+  const pending=new Promise<typeof status>(done=>{resolve=done;});
+  const app=await fixture({probeIntegrations:()=>{calls++;return pending;}});
+  try{
+    const response=await fetch(app.base+'/api/state?view=learning',{signal:AbortSignal.timeout(3000)});
+    const immediate=await response.json();
+    assert.equal(immediate.words.length,12);assert.equal(immediate.integrations.codex.status,'checking');
+    const verified=app.call('/api/integrations/status');resolve(status);
+    assert.equal((await verified).result.codex.status,'unavailable');
+    assert.deepEqual((await app.call('/api/state')).result.integrations,(await verified).result);
+    assert.equal(calls,1);
+  }finally{resolve(status);await app.cleanup();}
+});
+test('exercise views acknowledge committed steps without scanning media or probing providers', async () => {
+  let probes = 0, mediaReads = 0;
+  const app = await fixture({
+    probeIntegrations: async () => { probes++; return status; },
+    getCachedSpeech: async () => { mediaReads++; return undefined; },
+  });
+  try {
+    const session = app.store.startSession(false, {}, {mode:'relearn', wordIds:['starter-moon']});
+    const wordId = session.wordIds[0];
+    const step = await app.call('/api/session?view=play', 'PATCH', {sessionId:session.id, completedStep:{wordId, step:'learn'}});
+    assert.equal(step.response.status, 200);
+    const event = {sessionId:session.id, activityId:wordId+':recognize', action:'skip'};
+    const saved = await app.call('/api/session/activity?view=play', 'POST', event);
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.result.view, 'play');
+    assert.equal(saved.result.study, undefined);
+    assert.equal(saved.result.activeSession.activityStates[event.activityId].outcome, 'practice');
+    const refreshed = (await app.call('/api/state?view=play')).result;
+    assert.deepEqual(refreshed.activeSession, saved.result.activeSession);
+    assert.deepEqual(refreshed.attempts, saved.result.attempts);
+    assert.equal(probes, 0);
+    assert.equal(mediaReads, 0);
+    const full = (await app.call('/api/state')).result;
+    assert.ok(full.study);
+    assert.ok(full.learningReadyWordIds);
+    assert.deepEqual(full.activeSession, refreshed.activeSession);
+    assert.deepEqual(full.attempts, refreshed.attempts);
+  } finally { await app.cleanup(); }
+});
 test('HTTP learning, persistence state, import, validation, same-origin and secret boundary', async () => {
   const app = await fixture();
   try {

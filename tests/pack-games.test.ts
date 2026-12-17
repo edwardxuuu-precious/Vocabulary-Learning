@@ -8,6 +8,7 @@ import { createApp } from '../server/index.ts';
 import { currentActivity } from '../shared/game-plan.ts';
 import { fixedPackGame,packGameCatalogue } from '../shared/pack-games.ts';
 import { packPracticeOptions, packReplayRequest } from '../shared/pack-practice.ts';
+import {extendedDemo} from '../scripts/game-material-fixtures.ts';
 import { gameRegistry } from '../shared/game-registry.ts';
 import type { LearningSession } from '../shared/contracts.ts';
 
@@ -124,4 +125,16 @@ test('the child game catalogue and chosen-game HTTP start need no PIN and never 
     const round=await start.json() as LearningSession;assert.ok(round.activities!.every(a=>a.kind==='flip'));
     assert.equal((await fetch(`${base}/api/pack-games?packId=missing`)).status,409);assert.equal(generated,0);
   }finally{await app.close();assert.ok(dir.startsWith(join(tmpdir(),'pack-games-api-')));rmSync(dir,{recursive:true,force:true});}
+});
+
+test('paired material resolves its third in-pack reference without turning it into an extra target',()=>{
+  for(const kind of ['story','program','combine','quantity'] as const){
+    const {words}=extendedDemo(kind),options={contextEnabled:true,familyEnabled:true};
+    const activities=fixedPackGame(words,kind,options,()=>0.35);
+    assert.equal(activities.length,2,kind);
+    assert.equal(activities[0].groupId,activities[1].groupId);
+    assert.deepEqual(new Set(activities.map(a=>a.wordId)),new Set(words.slice(0,2).map(w=>w.id)));
+    assert.ok(activities.every(a=>a.kind===kind));
+    assert.deepEqual(fixedPackGame(words.slice(0,2),kind,options,()=>0.35),[],kind+' cannot pull in unselected material');
+  }
 });

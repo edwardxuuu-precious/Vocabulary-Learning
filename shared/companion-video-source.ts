@@ -7,7 +7,7 @@ export const companionVideoSource = {
 
 export interface CompanionVideo {
   url: string; embedUrl: string; title: string; episodeNumber: number; cid: number;
-  platform: string; publisher: string; language: string; checkedOn: string; note?: string;
+  platform: string; publisher: string; language: string; checkedOn: string; note?: string; startMinutes?: readonly number[];
 }
 
 function episode(number: number, cid: number, title: string): CompanionVideo {
@@ -54,3 +54,15 @@ export const companionEpisodes = {
   rebirth: episode(96, 31925274, "新生（上）"),
   rebirthFinal: episode(98, 31925276, "新生（下）"),
 } as const;
+
+// Official Mandarin editions. The platform owns access rights and serves its standard player.
+function earthspark(episodeId:number, bvid:string, cid:number, number:number, title:string):CompanionVideo {
+  const params=new URLSearchParams({episodeId:String(episodeId),bvid,cid:String(cid),autoplay:'0',danmaku:'0'});
+  return {url:'https://www.bilibili.com/bangumi/play/ep'+episodeId,embedUrl:'https://player.bilibili.com/player.html?'+params,
+    title:'地球火种 第二季 · 第'+number+'集《'+title+'》',episodeNumber:number,cid,
+    platform:'哔哩哔哩',publisher:'哔哩哔哩番剧',language:'普通话',checkedOn:'2026-12-08',startMinutes:[0,5,10,15,20]};
+}
+export const earthsparkEpisodes={
+  aftermath:earthspark(1922163,'BV1XGuJzEEwq',31052730218,1,'余波'),
+  ruins:earthspark(1922164,'BV1QGuJzEEiA',31052730161,2,'走进遗迹'),
+};

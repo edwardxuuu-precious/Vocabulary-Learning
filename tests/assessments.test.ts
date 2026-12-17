@@ -215,7 +215,10 @@ test('HTTP assessment writes require real PIN grants, reject spoofed claims and 
     assert.equal((await call('/api/assessments', 'POST', { wordIds: [f.ids[0]], workflow: 'parent' })).status, 403);
     const setup = await (await call('/api/parent-gate', 'POST', { pin: '097531' })).json();
     const token = setup.assessmentGrant.token;
-    const session = await (await call('/api/assessments', 'POST', { wordIds: [f.ids[0]], workflow: 'parent' }, token)).json();
+    const computer = await (await call('/api/assessments', 'POST', { wordIds: [f.ids[0]], workflow: 'parent' }, token)).json();
+    assert.equal(computer.oralScoring.version,1);
+    // Archived onsite records still require the original grant.
+    const session = app.store.createAssessment({wordIds:[f.ids[0]]});
     const action = { itemId: session.items[0].id, action: 'judge', judgement: 'correct' };
     assert.equal((await call(`/api/assessments/${session.id}/actions`, 'POST', action)).status, 403);
     assert.equal((await call(`/api/assessments/${session.id}/actions`, 'POST', action, token, { Origin: 'https://attacker.example' })).status, 403);

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssessmentGrant, ParentGateStatus } from '../shared/contracts';
 import { api, errorMessage, patch, post } from './api';
+import { ParentSymbol } from './parent-space-ui';
+import { ActionButton, PanelHeading } from './ui-layout';
 import './parent-gate.css';
 
 const clean = (value: string) => value.replace(/\D/g, '').slice(0, 6);
@@ -10,7 +12,7 @@ function PinFields({ setup, busy, pin, setPin, confirmation, setConfirmation }: 
   confirmation: string; setConfirmation: (pin: string) => void;
 }) {
   return <>
-    <label className="pin-field"><span>{setup ? '设置 6 位数字 PIN' : '家长 PIN'}</span><input required type="password" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete={setup ? 'new-password' : 'off'} disabled={busy} value={pin} onChange={event => setPin(clean(event.target.value))} /></label>
+    <label className="pin-field"><span>{setup ? '设置 6 位数字 PIN' : '家长 PIN（6 位数字）'}</span><input required type="password" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete={setup ? 'new-password' : 'off'} disabled={busy} value={pin} onChange={event => setPin(clean(event.target.value))} /></label>
     {setup && <label className="pin-field"><span>再输入一次</span><input required type="password" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} autoComplete="new-password" disabled={busy} value={confirmation} onChange={event => setConfirmation(clean(event.target.value))} /></label>}
   </>;
 }
@@ -62,14 +64,15 @@ export function ParentGate({ onClose, onUnlock,confirmLabel }: { onClose: () => 
     } finally { if (active.current) setBusy(false); }
   };
   return <div className="modal-backdrop" role="presentation"><section className="modal parent-pin-modal" role="dialog" aria-modal="true" aria-labelledby="gate-title">
-    <button className="modal-close icon-button" onClick={close} aria-label="关闭">×</button>
-    <span className="modal-emoji" aria-hidden="true">🔒</span>
-    <h2 id="gate-title">{setup ? '请家长设置 PIN' : '这里交给大人啦'}</h2>
-    <p>{setup ? '第一次使用，请家长设置并记住 PIN。' : '请输入家长设置的 6 位 PIN。'}<br /><small>{setup ? '请避开孩子操作，不要告诉孩子。' : '不知道 PIN，请把设备交给家长。'}</small></p>
+    <PanelHeading id="gate-title" icon={<ParentSymbol kind="shield"/>}
+      action={<button className="modal-close icon-button" onClick={close} aria-label="关闭">×</button>}>
+      {setup ? '请家长设置 PIN' : '家长验证'}
+    </PanelHeading>
+    {setup&&<p>请家长单独设置并记住 PIN，不要告诉孩子。</p>}
     <form ref={form} onSubmit={event => { event.preventDefault(); void submit(); }}>
       {status && <PinFields setup={setup} busy={busy} pin={pin} setPin={setPin} confirmation={confirmation} setConfirmation={setConfirmation} />}
       <p className="field-error" role="alert">{error}</p>
-      <button className="button primary" disabled={!status || busy || pin.length !== 6 || (setup && confirmation.length !== 6)} type="submit">{busy ? '正在验证…' : !status ? '正在读取…' : setup ? '设置并进入' : confirmLabel??'进入家长空间'}</button>
+      <ActionButton disabled={!status || busy || pin.length !== 6 || (setup && confirmation.length !== 6)} type="submit">{busy ? '正在验证…' : !status ? '正在读取…' : setup ? '设置并进入' : confirmLabel??'进入家长空间'}</ActionButton>
     </form>
   </section></div>;
 }

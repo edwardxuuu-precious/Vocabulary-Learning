@@ -2,6 +2,9 @@
 .pin-field { display: grid; gap: 8px; margin: 12px 0; text-align: left; font-size: 15px; font-weight: 600; }
 .pin-field input { width: 100%; min-width: 0; min-height: 56px; font-size: 26px; letter-spacing: 9px; text-align: center; background: #f8fcff; }
 .parent-pin-modal { max-height: calc(100dvh - 32px); overflow-y: auto; }
-.parent-pin-modal .modal-emoji { font-size: 38px; margin: 0; }
+.parent-pin-modal .ui-primary { width:100% }
+.app .parent-pin-modal h2 { font:700 var(--ui-task-title)/1.35 var(--ui-font);color:var(--ui-ink) }
+.app .parent-pin-modal>p { color:var(--ui-muted);font:var(--ui-body)/1.65 var(--ui-font) }
+.app .pin-field input { color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:var(--ui-field-radius);background:var(--ui-canvas) }
 .parent-pin-modal .field-error { color: #a04d39; }
 .parent-pin-settings form { max-width: 360px; }

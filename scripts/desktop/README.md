@@ -1,9 +1,12 @@
-# 桌面图标
+# 单词游乐园桌面图标
 
-桌面使用 `playroom-simple.ico`：扁平黄色机甲头像、蓝色双眼、透明背景，不含文字、渐变或人物全身细节。可编辑源文件为 `public/assets/brand/playroom-simple.svg`，包含 16、24、32、48、64、128、256 像素尺寸。
+蓝金飞翼机甲采用透明背景。正式页、家长页、原型与组件样板读取 `shared/visual-theme.ts` 的 `brandIcon`。当前原图为 [playroom-wings-v1.webp](../../public/assets/brand/playroom-wings-v1.webp)。桌面快捷方式和浏览器共用[同一个 ICO](../../public/assets/brand/playroom-wings-v1.ico)，文件包含 16、20、24、32、40、48、64、96、128 和 256 像素的透明图标。
 
-重新生成：`powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File scripts/desktop/build-icon.ps1`。脚本使用 Windows 自带 WPF 渲染源 SVG 中的纯色路径，无需额外依赖或外部服务。
+## 更换图标
 
-生成脚本同时同步 `public/assets/brand/playroom-simple.ico`，供浏览器标签页使用；桌面与浏览器图标内容相同。修改源图并审核后运行 `npm.cmd run assets:update` 更新素材清单。旧版图标已移除，历史可从 Git 追溯。
+1. 在 `public/assets/brand/` 放入已核对的透明正方形 WebP，建议 512 像素。换图时使用新版本文件名，以便 Windows 和浏览器重新加载。同步更新主题中的图像路径、选图预览页图标、正式入口 `index.html` 与安装脚本中的同名 ICO 路径。
+2. 从根目录运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/desktop/build-icon.ps1`。脚本使用项目的 Playwright 和本机 Chrome 或 Edge 离线导出。可用 `UI_BROWSER` 指定浏览器。
+3. 在深浅背景上核对图标，运行 `npm.cmd run assets:update`、`npm.cmd run prototype:build` 和 `npm.cmd run ui:build`，完成项目检查、测试与构建。
+4. 运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-desktop-shortcut.ps1`。这会刷新该快捷方式。移动项目后也需要重新安装。
 
-安装：在项目根目录运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-desktop-shortcut.ps1`。快捷方式指向当前项目，不包含学习数据或密钥。项目移动后重新运行安装命令。
+本机入口仍由默认浏览器打开。图标更新不会改变默认浏览器自身的程序图标。

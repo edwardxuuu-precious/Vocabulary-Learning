@@ -1,17 +1,38 @@
+import {isChoiceQuestion,isMeaningChoice,isSentenceChoice,meaningChoices} from '../shared/assessment-meaning.ts';
+import {recordedSentence} from '../shared/system-assessment.ts';
 import {assessmentCue,validAssessmentCue} from '../shared/assessment-cues.ts';
 import {requireSentenceStudy} from './sentence-study.ts';
 import { randomUUID } from 'node:crypto';
 import type { AssessmentAttempt, AssessmentResult, AssessmentSession } from '../shared/contracts.ts';
+import {deferStudyPictures} from '../shared/assessment-picture.ts';
 import { maxAssessmentWords,maxAssessmentItems, assessmentChoices, assessmentPicturePool, assessmentCurrent, assessmentDay, assessmentDimensions, assessmentWords, dueAssessmentProgress, sameAssessmentWord, recommendedAssessmentItems } from '../shared/assessment.ts';
 import { gameWord } from '../shared/game-plan.ts';
 import { AppError, type StoredData } from './store.ts';
 import { validateRecordedSession } from './challenge-state.ts';
+import {assessmentEvidenceSource} from '../shared/learning-evidence.ts';
 
 const DAY = 86_400_000, intervals = [1, 3, 7, 14, 30];
 const shuffle = <T>(items: T[], random: () => number) => { const result = [...items]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
-export function createAssessment(data: StoredData, body: Record<string, unknown>, now: Date, random = Math.random, targets?:{wordId:string;dimension:import('../shared/contracts.ts').AssessmentDimension}[]) {
-  if (Object.keys(body).some(key => !['wordIds', 'mode', 'workflow','cueVersion'].includes(key)) || body.workflow !== undefined && body.workflow !== 'recorded' || !['full', 'due', 'recommended'].includes(String(body.mode ?? 'full')) || body.mode === 'recommended' && body.wordIds !== undefined) throw new AppError('测试请求无效。');
+export function prepareRetrySentenceChoices(data:StoredData, retries=data.assessments??[], random=Math.random){
+  for(const retry of retries){
+    if(!retry.oralScoring?.originalId || retry.submittedAt)continue;
+    for(const item of retry.items){
+      if(item.dimension!=='zh-en'||item.response||item.answerFormat)continue;
+      const cue=recordedSentence(data.assessments??[],retry,item);
+      if(!cue)continue;
+      const known=assessmentWords(data).map(gameWord);
+      const pool=[...shuffle(known,random),...shuffle(assessmentPicturePool(data).map(gameWord),random)];
+      item.choices=shuffle(meaningChoices(item.word,pool),random);
+      item.answerFormat='sentence-choice';
+      item.cue={...cue};
+    }
+  }
+}
+
+export function createAssessment(data: StoredData, body: Record<string, unknown>, now: Date, random = Math.random, targets?:{wordId:string;dimension:import('../shared/contracts.ts').AssessmentDimension}[], retryOf?:string) {
+  if (Object.keys(body).some(key => !['wordIds', 'mode', 'workflow','cueVersion','meaningMode'].includes(key)) || body.workflow !== undefined && body.workflow !== 'recorded' || !['full', 'due', 'recommended'].includes(String(body.mode ?? 'full')) || body.mode === 'recommended' && body.wordIds !== undefined) throw new AppError('测试请求无效。');
   if(body.cueVersion!==undefined&&body.cueVersion!==1&&body.cueVersion!==2)throw new AppError('测试题面版本无效。');
+  if(body.meaningMode!==undefined&&(body.meaningMode!=='choice'||body.workflow!=='recorded'))throw new AppError('英译中题型无效。');
   const mode = (body.mode ?? 'full') as AssessmentSession['mode'];
   const available = assessmentWords(data), due = dueAssessmentProgress(data, now);
   const recommended = mode === 'recommended' ? recommendedAssessmentItems(data, now) : [];
@@ -19,6 +40,8 @@ export function createAssessment(data: StoredData, body: Record<string, unknown>
   const ids = targets?[...new Set(targets.map(row=>row.wordId))]:body.wordIds ?? defaultIds.slice(0, mode==='full'?maxAssessmentWords:5);
   if (!Array.isArray(ids) || !ids.length || ids.length > maxAssessmentWords || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !available.some(word => word.id === id))) throw new AppError(`请选择 1–${maxAssessmentWords} 个已学且已准备好的单词。`, 'ASSESSMENT_WORDS');
   const words = ids.map(id => available.find(word => word.id === id)!);
+  const meaningPool=body.meaningMode==='choice'?assessmentPicturePool(data):[];
+  const checkPictureUse=body.meaningMode==='choice'||!!retryOf;
   const pictures = data.learningTaskPolicy===1 ? assessmentPicturePool(data) : [];
   const session: AssessmentSession = { id: randomUUID(), wordIds: ids, mode, items: [], startedAt: now.toISOString() };
   if (body.workflow === 'recorded') session.workflow = 'recorded';
@@ -26,17 +49,42 @@ export function createAssessment(data: StoredData, body: Record<string, unknown>
     if (mode === 'due' && !due.some(item => item.wordId === word.id && item.dimension === dimension)) continue;
     if (targets&&!targets.some(row=>row.wordId===word.id&&row.dimension===dimension))continue;
     if (!targets&&mode === 'recommended' && !recommended.some(item => item.wordId === word.id && item.dimension === dimension)) continue;
-    const knownChoices = dimension === 'look' ? assessmentChoices(word, shuffle(available, random)) : [];
-    const choices = dimension === 'look' ? shuffle(knownChoices.length || !pictures.length ? knownChoices : assessmentChoices(word, shuffle(pictures, random)), random).map(gameWord) : [];
-    session.items.push({ id: `${word.id}:${dimension}`, dimension, word: gameWord(word), choices,...((body.cueVersion===1||body.cueVersion===2)&&dimension==='zh-en'?{cue:assessmentCue(word,available,body.cueVersion)}:{}) });
+    const knownChoices = dimension === 'look' ? assessmentChoices(word, shuffle(available, random), [...available,...meaningPool],checkPictureUse) : [];
+    const meaningChoice=dimension==='en-zh'&&body.meaningMode==='choice';
+    const choices = meaningChoice ? shuffle(meaningChoices(word,[...shuffle(available,random),...shuffle(meaningPool,random)]),random).map(gameWord) : dimension === 'look' ? shuffle(knownChoices.length || !pictures.length ? knownChoices : assessmentChoices(word, shuffle(pictures, random),pictures,checkPictureUse), random).map(gameWord) : [];
+    session.items.push({ id: `${word.id}:${dimension}`, dimension, word: gameWord(word), choices,...(meaningChoice?{answerFormat:'meaning-choice' as const}:{}),...((body.cueVersion===1||body.cueVersion===2)&&dimension==='zh-en'?{cue:assessmentCue(word,available,body.cueVersion)}:{}) });
   }
   if (!session.items.length) throw new AppError('这些单词目前没有到期的测试项。', 'ASSESSMENT_NOT_DUE');
-  if(body.cueVersion===2)for(const item of session.items)if(item.dimension==='zh-en')requireSentenceStudy(data,item.word);
+  if(retryOf){
+    session.oralScoring={version:1,originalId:retryOf};
+    prepareRetrySentenceChoices(data,[session],random);
+    deferStudyPictures(session,data.words,now);
+  }
+  if(body.cueVersion===2)for(const item of session.items)if(item.dimension==='zh-en'&&!isSentenceChoice(item))requireSentenceStudy(data,item.word);
   (data.assessments ??= []).push(session);
   return session;
 }
+/** All newly offered tests share the same recording and automatic grading workflow. */
+export function createSystemAssessment(data:StoredData,body:Record<string,unknown>,now:Date,targets?:{wordId:string;dimension:import('../shared/contracts.ts').AssessmentDimension}[]){
+  if(body.workflow!==undefined&&body.workflow!=='parent'&&body.workflow!=='recorded')throw new AppError('测试流程无效。');
+  const session=createAssessment(data,{meaningMode:'choice',...body,workflow:'recorded'},now,Math.random,targets);
+  session.oralScoring={version:1};
+  deferStudyPictures(session,data.words,now);
+  return session;
+}
+
+/** Only pending work migrates. Finished historic reviews keep their original author and date. */
+export function adoptPendingSystemRounds(data:Pick<StoredData,'assessments'>){
+  for(const session of data.assessments??[]){
+    if(session.workflow!=='recorded'||session.oralScoring)continue;
+    if(session.submittedAt&&!session.items.some(item=>!isChoiceQuestion(item)&&!item.reviews?.length))continue;
+    const legacyReviewedItemIds=session.items.filter(item=>item.reviews?.length).map(item=>item.id);
+    session.oralScoring=legacyReviewedItemIds.length?{version:1,legacyReviewedItemIds}:{version:1};
+    if(session.submittedAt)session.job={status:'queued',stage:'transcribe',runs:session.job?.runs??0};
+  }
+}
 function recordProgress(data: StoredData, attempt: AssessmentAttempt) {
-  if (attempt.result === 'unavailable') return;
+  if (attempt.result === 'unavailable'||attempt.source==='system'&&['unconfirmed','skipped'].includes(attempt.result)) return;
   const rows = data.assessmentProgress ??= [];
   let row = rows.find(row => row.wordId === attempt.wordId && row.learningVersion === attempt.learningVersion && row.dimension === attempt.dimension);
   if (!row) { row = { wordId: attempt.wordId, learningVersion: attempt.learningVersion, dimension: attempt.dimension, stage: 0, dueAt: attempt.createdAt }; rows.push(row); }
@@ -107,7 +155,10 @@ export function validateAssessmentData(data: any, media: (url: unknown) => boole
       itemIds.add(item.id);
       const index = assessmentDimensions.indexOf(item.dimension);
       if (index < order) fail(); order = index;
-      if (item.dimension !== 'look' && item.choices.length || item.dimension === 'look' && item.choices.length !== 0 && (item.choices.length < 2 || item.choices.length > 3 || !item.choices.some((choice: any) => JSON.stringify(choice) === JSON.stringify(item.word)) || ['id', 'term', 'meaning', 'imageUrl'].some(key => new Set(item.choices.map((choice: any) => key === 'term' ? choice[key].toLowerCase() : choice[key])).size !== item.choices.length))) fail();
+      const textChoice=isMeaningChoice(item)||isSentenceChoice(item);
+      if(item.answerFormat!==undefined&&(session.workflow!=='recorded'||!textChoice))fail();
+      if(textChoice&&item.choices.length&&meaningChoices(item.word,item.choices).length!==item.choices.length)fail();
+      if (!isChoiceQuestion(item) && item.choices.length || isChoiceQuestion(item) && item.choices.length !== 0 && (item.choices.length < 2 || item.choices.length > 3 || !item.choices.some((choice: any) => JSON.stringify(choice) === JSON.stringify(item.word)) || (textChoice?['id','term','meaning']:['id','term','meaning','imageUrl']).some(key => new Set(item.choices.map((choice: any) => key === 'term' ? choice[key].toLowerCase() : choice[key])).size !== item.choices.length))) fail();
       if(item.cue!==undefined&&(item.dimension!=='zh-en'||!validAssessmentCue(item.cue,item.word)))fail();
       if (session.workflow === 'recorded') continue;
       if (item.result === undefined) unfinished = true;
@@ -118,14 +169,24 @@ export function validateAssessmentData(data: any, media: (url: unknown) => boole
       if (item.result === 'unavailable' && (item.dimension !== 'look' || item.choices.length)) fail();
       if (item.result !== undefined && !attempts.some((attempt: any) => attempt.sessionId === session.id && attempt.itemId === item.id && attempt.result === item.result)) fail();
     }
-    if (session.workflow === 'recorded') validateRecordedSession(session, attempts);
-    else if (session.workflow !== undefined || Boolean(session.completedAt) === unfinished) fail();
+    if (session.workflow === 'recorded') {
+      validateRecordedSession(session, attempts);
+      if(session.oralScoring?.originalId){
+        const original=sessions.find((row:AssessmentSession)=>row.id===session.oralScoring.originalId&&row.oralScoring?.version===1&&!row.oralScoring.originalId&&row.submittedAt);
+        if(!original||session.items.some((item:AssessmentSession['items'][number])=>!original.items.some((target:AssessmentSession['items'][number])=>target.id===item.id&&sameAssessmentWord(target.word,item.word))))fail();
+        for(const item of session.items.filter(isSentenceChoice)){
+          const source=recordedSentence(sessions,session,item);
+          if(!source||source.sentence!==item.cue?.sentence||source.text!==item.cue?.text)fail();
+        }
+      }
+    }
+    else if (session.workflow !== undefined || session.oralScoring!==undefined || Boolean(session.completedAt) === unfinished) fail();
     if (session.mode === 'full' && session.items.length !== session.wordIds.length * 4) fail();
   }
   const allowed = (value: any, keys: string[]) => Object.keys(value).every(key => keys.includes(key));
   for (const attempt of attempts) {
     const session = sessions.find((session: any) => session.id === attempt.sessionId), item = session?.items.find((item: any) => item.id === attempt.itemId);
-    if (!item || item.result === undefined || attempt.id !== `${session.id}:${item.id}` || attempt.wordId !== item.word.id || attempt.learningVersion !== item.word.learningVersion || attempt.dimension !== item.dimension || attempt.result !== item.result || !date(attempt.createdAt) || Date.parse(attempt.createdAt) < Date.parse(session.startedAt) || session.completedAt && Date.parse(attempt.createdAt) > Date.parse(session.completedAt) || attempt.source !== (item.dimension === 'look' ? 'server' : 'parent') || !allowed(attempt, ['id', 'sessionId', 'itemId', 'wordId', 'learningVersion', 'dimension', 'result', 'source', 'createdAt', ...(session.workflow === 'recorded' ? ['confirmedAt', 'reviewVersion'] : [])])) fail();
+    if (!item || item.result === undefined || attempt.id !== `${session.id}:${item.id}` || attempt.wordId !== item.word.id || attempt.learningVersion !== item.word.learningVersion || attempt.dimension !== item.dimension || attempt.result !== item.result || !date(attempt.createdAt) || Date.parse(attempt.createdAt) < Date.parse(session.startedAt) || session.completedAt && Date.parse(attempt.createdAt) > Date.parse(session.completedAt) || attempt.source !== assessmentEvidenceSource(session,item) || !allowed(attempt, ['id', 'sessionId', 'itemId', 'wordId', 'learningVersion', 'dimension', 'result', 'source', 'createdAt', ...(session.workflow === 'recorded' ? ['confirmedAt', 'reviewVersion'] : [])])) fail();
   }
   for (const row of progress) if (!row || !wordIds.has(row.wordId) || !assessmentDimensions.includes(row.dimension) || !count(row.learningVersion) || !count(row.stage) || row.stage > 5 || !date(row.dueAt) || row.lastSuccessDay !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(row.lastSuccessDay) || !allowed(row, ['wordId', 'learningVersion', 'dimension', 'stage', 'dueAt', 'lastSuccessDay'])) fail();
   if (new Set(progress.map((row: any) => `${row.wordId}:${row.learningVersion}:${row.dimension}`)).size !== progress.length) fail();

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { BadgeMetric, GrowthBadge, GrowthSummary } from '../shared/contracts';
 import { badgeSeries, nextBadges } from '../shared/badge-catalog';
+import { SectionTabs } from './ui-layout';
 import './badge-collection.css';
 
 const frames = {
@@ -28,8 +29,47 @@ export function badgeRemaining(badge: GrowthBadge) {
   return `再有 ${badge.remaining} 个词通过${badge.seriesTitle}`;
 }
 
-function BadgeProgress({ badge, showLabel = true }: { badge: GrowthBadge; showLabel?: boolean }) {
-  return <><div className="badge-progress" role="progressbar" aria-label={`${badge.title}进度`} aria-valuemin={0} aria-valuemax={badge.target} aria-valuenow={badge.unlocked ? badge.target : badge.progress}><span style={{ width: `${badge.unlocked ? 100 : 100 * badge.progress / badge.target}%` }} /></div>{showLabel && <span className="badge-progress-label">{badge.unlocked ? '✓ 已获得' : `${badge.progress} / ${badge.target} ${badge.unit} · 还差 ${badge.remaining} ${badge.unit}`}</span>}</>;
+function BadgeProgress({ badge }: { badge: GrowthBadge }) {
+  return <div className="badge-progress" role="progressbar" aria-label={`${badge.title}进度`}
+    aria-valuemin={0} aria-valuemax={badge.target} aria-valuenow={badge.progress}>
+    <span style={{width:`${100 * badge.progress / badge.target}%`}}/>
+  </div>;
+}
+
+function MedalDetails({badge,close}:{badge:GrowthBadge;close:()=>void}){
+  const earned=badge.unlocked;
+  const date=badge.recordedAt && new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'long'}).format(new Date(badge.recordedAt));
+  const reward=badge.incentive?.trim();
+  return <div className="modal-backdrop" onClick={event=>{if(event.target===event.currentTarget) close();}}>
+    <section className={`modal badge-detail ${earned?'is-earned':'is-locked'}`} role="dialog" aria-modal="true" aria-labelledby="badge-detail-title">
+      <div className="medal-scene">
+        <button className="badge-detail-close" aria-label="关闭奖章详情" autoFocus onClick={close}>×</button>
+        <BadgeArt badge={badge}/>
+        <div className="medal-caption">
+          <span>{earned?'已获得':'我的目标'}</span>
+          <h2 id="badge-detail-title">{badge.title}</h2>
+        </div>
+      </div>
+      <div className="medal-body">
+        {earned?<strong className="medal-feat">{badge.description.replace('（不要求连续）','')}</strong>:
+          <div className="medal-target">
+            <strong className="medal-feat">{badgeRemaining(badge)}</strong>
+            <div><BadgeProgress badge={badge}/><span>{badge.progress} / {badge.target} {badge.unit}</span></div>
+          </div>}
+        {reward&&<div className="badge-detail-incentive"><strong>家长奖励</strong><p>{reward}</p></div>}
+        <details className="medal-info">
+          <summary>奖章详情</summary>
+          <div>
+            <strong>{badge.seriesTitle} · {badge.serial}</strong>
+            {(!earned||badge.series==='days')&&<p>{badge.description}</p>}
+            {date&&<p>记录于 {date}</p>}
+            {earned&&<p>这枚奖章会永久保留。</p>}
+          </div>
+        </details>
+        <button className="medal-done" onClick={close}>回奖章册</button>
+      </div>
+    </section>
+  </div>;
 }
 
 export function BadgeCollection({ growth }: { growth: GrowthSummary }) {
@@ -59,13 +99,12 @@ export function BadgeCollection({ growth }: { growth: GrowthSummary }) {
   const pages = Math.max(1, Math.ceil(shown.length / 12)), activePage = Math.min(page, pages - 1);
   const selectBadge = (badge: GrowthBadge, button: HTMLButtonElement) => { focusedCard.current = button; setSelected(badge); };
   return <section className="growth-panel badge-collection" aria-labelledby="growth-badges-title">
-    <div className="growth-section-heading"><h2 id="growth-badges-title">我的奖章册</h2><span><b>{earned.length}</b> 枚已获得</span></div>
-    <p className="growth-panel-caption">已获得的奖章永久保留。点开查看获得条件。</p>
-    {nearest ? <button className="badge-next" onClick={event => selectBadge(nearest, event.currentTarget)} aria-label={`下一枚奖章：${nearest.title}，${badgeRemaining(nearest)}`}><BadgeArt badge={nearest} /><span className="badge-next-copy"><small>下一枚目标</small><strong>{nearest.title}</strong><span>{badgeRemaining(nearest)}</span><BadgeProgress badge={nearest} showLabel={false} /></span><span aria-hidden="true">→</span></button> : <p className="badge-all-earned">全部奖章都已获得！你的探险足迹已经满满一册。</p>}
-    <div className="badge-browse-controls" ref={controls}><div className="badge-view-tabs" role="group" aria-label="奖章范围">{([{ id: 'earned', label: `已获得 ${earned.length}` }, { id: 'next', label: `下一目标 ${upcoming.length}` }, { id: 'all', label: `全部 ${growth.badges.length}` }] as const).map(item => <button key={item.id} aria-pressed={view === item.id} onClick={() => { setView(item.id); setPage(0); }}>{item.label}</button>)}</div><label className="badge-series-label">系列<select aria-label="奖章系列" value={series} onChange={event => { setSeries(event.target.value as BadgeMetric | 'all'); setPage(0); }}><option value="all">全部系列</option>{badgeSeries.map(item => <option key={item.metric} value={item.metric}>{item.title}</option>)}</select></label></div>
-    <div className="badge-card-grid">{shown.slice(activePage * 12, (activePage + 1) * 12).map(badge => <article key={badge.id} className={`badge-card ${badge.unlocked ? 'is-earned' : 'is-locked'}`} data-badge-id={badge.id} style={{ '--badge-color': badge.color } as CSSProperties}><button onClick={event => selectBadge(badge, event.currentTarget)} aria-label={`${badge.title}，${badge.unlocked ? '已获得' : `还差${badge.remaining}${badge.unit}`}`}><BadgeArt badge={badge} /><h3>{badge.title}</h3><span className="badge-card-series">{badge.seriesTitle}</span>{badge.unlocked ? <span className="badge-earned-label">✓ 已获得</span> : <><BadgeProgress badge={badge} showLabel={false} /><span className="badge-card-remaining">{badgeRemaining(badge)}</span></>}{badge.incentive && <span className="badge-incentive">家长奖励：{badge.incentive}</span>}</button></article>)}</div>
-    {!shown.length && <div className="badge-empty"><span aria-hidden="true">🌱</span><p>{view === 'earned' ? '这个系列还没有获得的奖章。下一份努力，就离它更近一步。' : '这个范围暂时没有奖章。'}</p><button onClick={() => { setView('next'); setSeries('all'); setPage(0); }}>看看下一目标 →</button></div>}
+    <div className="growth-section-heading"><h2 id="growth-badges-title">我的奖章册</h2></div>
+    {nearest ? <button className="badge-next" onClick={event => selectBadge(nearest, event.currentTarget)} aria-label={`下一枚奖章：${nearest.title}，${badgeRemaining(nearest)}`}><BadgeArt badge={nearest} /><span className="badge-next-copy"><small>下一枚目标</small><strong>{nearest.title}</strong><span>{badgeRemaining(nearest)}</span><BadgeProgress badge={nearest} /></span><span aria-hidden="true">→</span></button> : <p className="badge-all-earned">全部奖章都已获得！</p>}
+    <div className="badge-browse-controls" ref={controls}><SectionTabs variant="filter" label="奖章范围">{([{ id: 'earned', label: `已获得 ${earned.length}` }, { id: 'next', label: `目标 ${upcoming.length}` }, { id: 'all', label: `全部 ${growth.badges.length}` }] as const).map(item => <button key={item.id} aria-pressed={view === item.id} onClick={() => { setView(item.id); setPage(0); }}>{item.label}</button>)}</SectionTabs><label className="badge-series-label">系列<select aria-label="奖章系列" value={series} onChange={event => { setSeries(event.target.value as BadgeMetric | 'all'); setPage(0); }}><option value="all">全部系列</option>{badgeSeries.map(item => <option key={item.metric} value={item.metric}>{item.title}</option>)}</select></label></div>
+    <div className="badge-card-grid">{shown.slice(activePage * 12, (activePage + 1) * 12).map(badge => <article key={badge.id} className={`badge-card ${badge.unlocked ? 'is-earned' : 'is-locked'}`} data-badge-id={badge.id} style={{ '--badge-color': badge.color } as CSSProperties}><button onClick={event => selectBadge(badge, event.currentTarget)} aria-label={`${badge.title}，${badge.unlocked ? '已获得' : `还差${badge.remaining}${badge.unit}`}`}><BadgeArt badge={badge} /><h3>{badge.title}</h3><span className="badge-card-series">{badge.seriesTitle}</span>{badge.unlocked ? <span className="badge-earned-label">✓ 已获得</span> : <><BadgeProgress badge={badge} /><span className="badge-card-remaining">{badgeRemaining(badge)}</span></>}{badge.incentive && <span className="badge-incentive">家长奖励：{badge.incentive}</span>}</button></article>)}</div>
+    {!shown.length && <div className="badge-empty"><p>{view === 'earned' ? '还没有获得这类奖章。' : '这个范围暂时没有奖章。'}</p><button onClick={() => { setView('next'); setSeries('all'); setPage(0); }}>看看下一目标 →</button></div>}
     {pages > 1 && <nav className="badge-pagination" aria-label="奖章分页"><button disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>← 上一页</button><span>{activePage + 1} / {pages}</span><button disabled={activePage === pages - 1} onClick={() => setPage(activePage + 1)}>下一页 →</button></nav>}
-    {selected && createPortal(<div className="modal-backdrop" onClick={event => { if (event.target === event.currentTarget) close(); }}><section className="modal badge-detail" role="dialog" aria-modal="true" aria-labelledby="badge-detail-title"><button className="badge-detail-close" aria-label="关闭奖章详情" autoFocus onClick={close}>×</button><BadgeArt badge={selected} /><span className="badge-detail-serial">{selected.serial} · {selected.seriesTitle}</span><h2 id="badge-detail-title">{selected.title}</h2><p>{selected.description}</p><BadgeProgress badge={selected} /><strong className="badge-detail-goal">{badgeRemaining(selected)}</strong>{selected.recordedAt && <small>记录于 {new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(selected.recordedAt))}</small>}<div className="badge-detail-incentive"><strong>这枚奖章的家长奖励</strong><p>{selected.incentive ?? '家长还没有设置这枚奖章的奖励。'}</p></div><button className="growth-secondary" onClick={close}>记住目标，继续探险</button></section></div>, document.body)}
+    {selected && createPortal(<MedalDetails badge={selected} close={close}/>, document.body)}
   </section>;
 }

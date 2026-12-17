@@ -12,6 +12,20 @@ import { createImportPreparation } from '../server/import-preparation.ts';
 
 const ready = (term: string, meaning = '苹果'): ImportRow => ({ term, meaning, partOfSpeech: 'noun', pictureHint: '家长核对过的配图说明', usageNote: '' });
 const typo: ImportRow = { term: 'bananna', meaning: '', partOfSpeech: 'other', usageNote: '请核对英文', spellingSuggestion: { term: 'banana', reason: '常见的香蕉拼写为 banana，多输入了一个 n。' } };
+test('reordering and editing any subset preserves manual work exactly on unchanged import rows',()=>{
+  const terms=['at','am','are','but','black','brown'];
+  const original=terms.map(term=>({term,meaning:'原义'}));
+  const manual=terms.map(term=>ready(term,'家长确认的'+term));
+  for(let mask=0;mask<2**terms.length;mask++){
+    for(let shift=0;shift<terms.length;shift++){
+      const order=terms.map((_,i)=>(i+shift)%terms.length);
+      const input=order.map(i=>mask&(1<<i)?{term:terms[i],meaning:'新义'}:original[i]);
+      const result=reconcileImportRows(input,manual,original);
+      assert.deepEqual(result,order.map((i,idx)=>mask&(1<<i)?input[idx]:manual[i]));
+      assert.deepEqual(reconcileImportRows(input,result,input),result);
+    }
+  }
+});
 async function settled(manager: ReturnType<typeof createImportPreparation>, id: string) {
   for (let i = 0; i < 100; i++) { const job = manager.get(id); if (job.status !== 'running') return job; await new Promise(resolve => setTimeout(resolve, 2)); }
   throw Error('isolated enrichment did not settle');

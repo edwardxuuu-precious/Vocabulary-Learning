@@ -1,0 +1,121 @@
+/* Parent records share the same labels, action heights and detail surfaces. */
+.app .parent-workspace-content :is(.muted,.field-label,.prep-kicker,.budget-line span,.usage-details span,.service-label,.service-top span,.image-review-panel .review-heading p,.review-word small,.image-selection-toolbar span,.prep-review-empty p,.prep-material-title small,.game-material-status small) {
+  font-size:var(--ui-caption);color:var(--ui-muted);line-height:1.55;
+}
+.app .parent-records .parent-record-tabs button:not([aria-pressed=true]) {color:var(--ui-muted)}
+.app .parent-panel .parent-history-heading,.app .parent-panel .parent-test-row {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:var(--ui-space-3);padding-block:var(--ui-space-4);
+}
+.app .parent-panel .parent-history-heading {padding-top:0}
+.parent-history-heading h3,.parent-challenge-records .assessment-report h3 {margin:0;font:700 var(--ui-section-title)/1.4 var(--ui-display)}
+.app .parent-panel .parent-test-row {border:0;border-top:1px solid var(--ui-divider)}
+.parent-test-row time {display:block;font-size:var(--ui-caption);color:var(--ui-muted)}
+.parent-test-row strong {display:block;font-size:var(--ui-body);margin-top:var(--ui-space-1)}
+.parent-test-row b {font:700 var(--ui-section-title)/1.25 var(--ui-number);color:var(--ui-accent-edge)}
+.parent-test-row>span {color:var(--ui-muted);margin-inline-end:auto}
+.parent-test-row>.ui-secondary {margin-inline-start:auto}
+.app .parent-challenge-records .assessment-report {margin-top:var(--ui-space-4);padding-top:var(--ui-space-5);border-top:1px solid var(--ui-line)}
+.parent-challenge-records .assessment-report h3 {margin-bottom:var(--ui-space-4)}
+.app .assessment-word-list>details[open] {padding-bottom:var(--ui-space-3)}
+.app .assessment-word-list>details .ui-key-values {padding:var(--ui-space-3) var(--ui-space-4);background:var(--ui-paper);border-radius:var(--ui-field-radius)}
+.app .assessment-word-list .ui-key-values dd {display:flex;align-items:baseline;gap:var(--ui-space-2) var(--ui-space-4);flex-wrap:wrap}
+.app .assessment-word-list .ui-key-values dd small {margin:0;color:var(--ui-muted)}
+.app .assessment-review .review-plan-summary select,.ui-detail-dialog .ui-detail-body :is(select,input:not([type=checkbox])) {
+  min-height:var(--ui-control-height);border-radius:var(--ui-field-radius);background:var(--ui-surface);
+  color:var(--ui-ink);border:1px solid var(--ui-line);padding:var(--ui-space-2) var(--ui-space-3);font:var(--ui-body)/1.45 var(--ui-font);
+}
+.app .parent-workspace-content .game-proposal-content label {display:flex;gap:var(--ui-space-2);align-items:center;min-height:var(--ui-control-height);color:var(--ui-ink)}
+.app .parent-game-materials .game-proposal-list,.app .parent-game-materials .game-material-status {max-height:none;overflow:visible}
+.app .parent-game-materials .game-proposal-list details[open] {grid-column:1/-1}
+.app .parent-records .business-fields {gap:var(--ui-space-4)}
+.app .parent-records .business-observations details>summary {min-height:var(--ui-control-height);line-height:1.5;padding-block:var(--ui-space-3);font-size:var(--ui-body);color:var(--ui-ink)}
+.app .parent-records .business-observations details[open] {padding-bottom:var(--ui-space-3)}
+.app .service-setup p {overflow-wrap:anywhere;margin:var(--ui-space-2) 0}
+.app .parent-workspace-content .budget-line strong {font-size:var(--ui-body);color:var(--ui-ink)}
+.app .parent-workspace-content .service-top .service-icon {color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .parent-workspace-content .service-top .codex-icon {background:var(--ui-mint);color:var(--ui-success)}
+.app .parent-workspace-content .preparation-steps {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2);
+  padding-block:var(--ui-space-2);margin:var(--ui-space-3) 0;
+}
+.app .parent-workspace-content .preparation-steps li {min-width:0;min-height:0;padding:var(--ui-space-3) var(--ui-space-2);gap:var(--ui-space-2);border:0;border-radius:var(--ui-field-radius);color:var(--ui-muted);background:var(--ui-paper)}
+.app .parent-workspace-content .preparation-steps li.is-current {color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .parent-workspace-content .preparation-steps li.is-done {color:var(--ui-success);background:var(--ui-mint)}
+.app .parent-workspace-content .preparation-steps li strong {color:inherit;font:600 var(--ui-caption)/1.5 var(--ui-font)}
+.app .parent-workspace-content :is(.prep-text-button,.image-review-card .text-button,.image-selection-toolbar button) {min-width:var(--ui-touch);min-height:var(--ui-touch);color:var(--ui-accent-edge);font-size:var(--ui-body)}
+.app .parent-workspace-content :is(.prep-detail,.prep-word-list,.prep-review-switch,.prep-review-progress,.prep-vocabulary-detail,.prep-samples)>summary {font-size:var(--ui-body);color:var(--ui-accent-edge);line-height:1.5;min-height:var(--ui-touch);padding-block:var(--ui-space-2)}
+.app .parent-workspace-content :is(.prep-review-switch label,.prep-review-footer p,.lesson-scope small) {color:var(--ui-muted);font-size:var(--ui-caption)}
+.app .parent-workspace-content .asset-filters button {min-height:var(--ui-touch);font-size:var(--ui-body);color:var(--ui-muted)}
+.app .parent-workspace-content .asset-filters button.active {background:var(--ui-accent-soft);color:var(--ui-accent-edge)}
+.app .parent-workspace-content .asset-filters button span {font-size:var(--ui-caption);color:inherit}
+.app .image-review-panel .asset-status.status-approved {background:var(--ui-mint);color:var(--ui-success)}
+.app .image-review-panel .asset-status.status-review {background:var(--ui-honey);color:var(--ui-warning)}
+.app .image-review-panel .prep-review-footer {position:static;margin-top:var(--ui-space-5);background:var(--ui-paper);box-shadow:none;border:0}
+.app .image-review-panel .review-picture img {object-fit:contain}
+.app .pack-editor .pack-editor-rows {max-height:none;overflow:visible}
+.app .pack-editor .pack-editor-actions,.app .lesson-planner .picker-footer {position:static;margin-top:var(--ui-space-4);box-shadow:none}
+.app .parent-workspace-content .pack-delete-button {color:var(--ui-error)}
+.app .lesson-scope label small {color:var(--ui-muted);font-size:var(--ui-caption)}
+.app .lesson-planner .lesson-scope ol {max-height:none;overflow:visible}
+.app .lesson-word-grid button img {object-fit:contain}
+.app dialog.ui-detail-dialog:is(.edit-word-modal,.pack-delete-confirm,.image-review-modal,.restore-dialog,.audio-check-dialog) {
+  width:min(540px,calc(100% - 2 * var(--ui-gutter)));padding:0;margin:auto;background:var(--ui-surface);
+  color:var(--ui-ink);border:0;border-radius:var(--ui-panel-radius);max-height:none;
+}
+.app dialog.ui-detail-dialog.image-review-modal {width:min(680px,calc(100% - 2 * var(--ui-gutter)))}
+.ui-detail-dialog .dialog-warning {margin:0 0 var(--ui-space-5);padding:var(--ui-space-4);background:var(--ui-honey);color:var(--ui-warning);border-radius:var(--ui-field-radius);font:var(--ui-body)/1.65 var(--ui-font)}
+.ui-detail-dialog .dialog-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-3)}
+.ui-detail-dialog .dialog-actions .pack-delete-button {color:var(--ui-error)}
+.ui-detail-dialog .ui-detail-body form {display:grid;gap:var(--ui-space-2);text-align:start}
+.ui-detail-dialog .ui-detail-body form>:is(select,input) {width:100%;min-width:0;margin-bottom:var(--ui-space-3)}
+.app .ui-detail-dialog .ui-detail-body .field-label {margin:0;color:var(--ui-ink);font-size:var(--ui-body)}
+.app dialog.image-review-modal .ui-detail-body {display:grid;gap:var(--ui-space-3)}
+.app dialog.image-review-modal .ui-detail-body img {width:100%;height:min(50dvh,470px);max-height:none;border-radius:var(--ui-field-radius);object-fit:contain;margin:0;background:var(--ui-paper)}
+.app dialog.image-review-modal .ui-detail-body p {margin:0;font-size:var(--ui-body);color:var(--ui-muted)}
+@media(max-width:700px){
+  .app .parent-workspace-content .preparation-steps {gap:var(--ui-space-1)}
+  .app .parent-workspace-content .preparation-steps li {display:flex;flex-flow:column;align-items:center;justify-content:flex-start;padding:var(--ui-space-2) var(--ui-space-1);text-align:center}
+  .app .parent-workspace-content .preparation-steps li strong {text-wrap:balance}
+  .app .parent-panel .parent-test-row>.ui-secondary {width:100%}
+  .app .parent-workspace-content .asset-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-1)}
+  .app .parent-workspace-content .asset-filters button {padding-inline:var(--ui-space-1);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ui-space-1)}
+  .app .parent-workspace-content .prep-review-switch[open] {width:100%;flex-basis:100%}
+  .app .image-review-panel .review-heading {flex-wrap:wrap;gap:var(--ui-space-2)}
+  .app .parent-workspace-content .parent-record-tabs {width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-1)}
+  .app .parent-workspace-content .parent-record-tabs button {padding-inline:var(--ui-space-1);font-size:var(--ui-caption);white-space:normal;line-height:1.5;text-wrap:balance}
+  .app .parent-records .business-fields {grid-template-columns:1fr}
+  .app .parent-records .game-material-status {grid-template-columns:1fr}
+  .ui-detail-dialog .dialog-actions>* {flex:auto}
+  .app .ui-detail-dialog .ui-detail-title {padding-block:var(--ui-space-3)}
+}
+
+.app .parent-workspace-content .preview-table th {color:var(--ui-muted);font-size:var(--ui-caption)}
+.app .image-review-modal .ui-detail-body .ui-primary {font-size:var(--ui-body)}
+.app .image-review-panel .prep-review-footer:has(.prep-primary:enabled) {position:sticky;bottom:var(--ui-space-2);z-index:2;box-shadow:var(--ui-elevation)}
+.app .image-review-panel:has(.status-approved):not(:has(.status-review)) .prep-review-footer {position:static;box-shadow:none}
+.app .parent-workspace-content .illustration-review summary {font-size:var(--ui-body);padding-block:var(--ui-space-3);min-height:var(--ui-control-height);color:var(--ui-ink);cursor:pointer}
+.app .parent-workspace-content .illustration-review summary span {color:var(--ui-muted)}
+.app .parent-workspace-content .prep-import :is(.prep-enrichment-status span,.prep-review-toolbar span,.prep-row-number,.prep-row-state,.prep-vocabulary-fields span,.prep-vocabulary-detail label,.prep-row-retry span),
+.app .parent-workspace-content .prep-samples p {font-size:var(--ui-caption);color:var(--ui-muted);line-height:1.6}
+.app .parent-workspace-content .prep-import .prep-row-state {color:var(--ui-warning);background:var(--ui-honey)}
+.app .parent-workspace-content .prep-import .prep-row-state.is-complete {color:var(--ui-success);background:var(--ui-mint)}
+.app .parent-workspace-content .prep-import .prep-import-footer {position:static;margin-top:var(--ui-space-4);box-shadow:none}
+.app .parent-workspace-content .prep-vocabulary-list {max-height:none;overflow:visible}
+.app .parent-workspace-content .prep-vocabulary-row:has(details[open]) {grid-column:1/-1}
+.app .parent-pin-modal h2 {font:700 var(--ui-task-title)/1.4 var(--ui-display);text-wrap:balance}
+.app .parent-pin-modal form .pin-field input {min-height:var(--ui-control-height)}
+.app .parent-pin-modal .field-error:empty {display:none}
+.app .parent-pin-modal .ui-primary {margin-top:var(--ui-space-4)}
+
+.app .growth-page .growth-days>[role=listitem] {font-size:var(--ui-caption)}
+
+.app .assessment-card select {
+  min-height:var(--ui-touch);max-width:100%;border:1px solid var(--ui-line);
+  padding:8px 12px;border-radius:var(--ui-control-radius);font:inherit;background:white;color:var(--ui-ink)
+}
+
+.app .studio-tabs button b {font-size:var(--ui-caption);color:var(--ui-ink)}
+.app .pack-image-status .image-status-heading :is(strong,span),.app .pack-image-status p:not(.pack-error),
+.app .review-select span {color:var(--ui-muted)}
+.app .image-review-checklist p {font-size:var(--ui-caption)}

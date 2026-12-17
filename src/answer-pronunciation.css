@@ -1,0 +1,18 @@
+.answer-pronunciation {
+  background: var(--ui-surface, white);
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-card-radius);
+  padding: var(--ui-space-6);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--ui-space-3);
+}
+.answer-pronunciation h2, .answer-pronunciation p { margin: 0; }
+.answer-pronunciation h2, .answer-pronunciation > div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--ui-space-2); }
+.answer-pronunciation h2 { font-size: 1.25rem; }
+.answer-pronunciation strong { font-size: clamp(2rem, 7vw, 3rem); max-width: 100%; overflow-wrap: anywhere; }
+.answer-pronunciation p { font-size: 1rem; }
+.answer-pronunciation .task-picture { margin: 0; max-width: 100%; }
+.answer-pronunciation .task-picture img { display: block; max-width: 100%; max-height: min(30vh, 220px); width: auto; height: auto; object-fit: contain; border-radius: var(--ui-card-radius); }

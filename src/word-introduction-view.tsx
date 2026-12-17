@@ -1,3 +1,6 @@
+import { ActionButton } from './ui-layout';
+import {needsUsageContext} from '../shared/assessment-picture';
+import {sentenceLesson} from '../shared/sentence-study';
 import { reportLearningIssue } from './learning-observation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Word,LearningSession } from '../shared/contracts';
@@ -40,13 +43,22 @@ export function WordIntroduction({ word, active, busy, audioEnabled, speak, getP
     resume(); document.addEventListener('visibilitychange', resume); window.addEventListener('pagehide', leave);
     return () => { clearStart(); controller.cancel(); document.removeEventListener('visibilitychange', resume); window.removeEventListener('pagehide', leave); };
   }, [active, controller]);
-  const index = introductionPhases.indexOf(state.phase), showMeaning = compact || index >= 1, showPicture = compact || index >= 3;
+  const index = introductionPhases.indexOf(state.phase), showMeaning = unified || compact || index >= 1, showPicture = unified || compact || index >= 3;
   const phaseLabels = { english: audioEnabled ? '听英文' : '看看英文', meaning: '看看意思', 'english-again': audioEnabled ? '再听英文' : '再看英文', picture: '看看图片', summary: '一起回顾', ready: '准备开始练习' };
+  const contextual=needsUsageContext(word);
+  const lesson=contextual?sentenceLesson(word):undefined;
+  const context=showMeaning&&contextual&&(lesson?.cue.sentence
+    ?<div className="intro-usage"><p>{lesson.cue.text}</p><p lang="en">{lesson.cue.sentence.split('___')[0]}<mark>{word.term}</mark>{lesson.cue.sentence.split('___')[1]}</p></div>
+    :word.usageNote?<p className="intro-usage">{word.usageNote}</p>:null);
   const unifiedContent=unified?<div className="task-word-information" data-phase={state.phase}>
     <h2>{word.term}</h2>{showMeaning&&<p>{word.partOfSpeech&&<span className="lesson-part-of-speech">[{partOfSpeechShortLabels[word.partOfSpeech]}]</span>}{word.meaning}</p>}
-    <TaskActionBar status={state.transitionFailed?'下一题还没接上，可以重试':state.audioFailed?'声音暂时播不了，画面会继续':phaseLabels[state.phase]+' · 听完自动接着练习'} tone={state.transitionFailed?'error':'normal'} secondary={<button disabled={!active||busy} onClick={()=>{clearStart();void controller.replay();}} aria-label="从头再听一遍讲解"><TaskIcon kind="sound"/>再听一遍</button>} primary={state.transitionFailed?<button disabled={!active||busy} onClick={()=>{clearStart();void controller.resume();}}>重新连接<TaskIcon kind="arrow"/></button>:undefined} waiting="听完自动继续"/>
+    {context}
+    {audioEnabled&&<ActionButton tone="secondary" className="word-listen" disabled={!active||busy} onClick={()=>{clearStart();void controller.listenWord();}}><TaskIcon kind="sound"/>听单词</ActionButton>}
+    <TaskActionBar status={state.transitionFailed?'下一题还没接上，可以重试':state.audioFailed&&audioEnabled?'声音暂时播不了，可以继续学习。':undefined}
+      tone={state.transitionFailed?'error':'normal'} primary={<button disabled={!active||busy} onClick={()=>{clearStart();void controller.advance();}}>
+        {state.transitionFailed?'重新连接':'继续学习'}<TaskIcon kind="arrow"/></button>}/>
   </div>:null;
-  if(unifiedContent)return taskFrame?<LearningTaskFrame session={taskFrame.session} kind="learn" title="认识新朋友" instruction="看看图片，听听这个词和它的意思。" onHome={taskFrame.onHome} onPause={taskFrame.onPause} cue={showPicture?<TaskPicture word={word}/>:<div className="task-audio-cue"><TaskIcon kind="sound"/><span>先听听这个词</span></div>}>{unifiedContent}</LearningTaskFrame>:unifiedContent;
+  if(unifiedContent)return taskFrame?<LearningTaskFrame session={taskFrame.session} kind="learn" title="认识新朋友" instruction={contextual?"看看这个词在这里怎么用。":"看看图片，听听这个词和它的意思。"} onHome={taskFrame.onHome} onPause={taskFrame.onPause} cue={showPicture?<TaskPicture word={word}/>:<div className="task-audio-cue"><TaskIcon kind="sound"/><span>先听听这个词</span></div>}>{unifiedContent}</LearningTaskFrame>:unifiedContent;
   return <div className="word-introduction" data-phase={state.phase} data-waiting={state.waiting || undefined}>
     <div className="introduction-scene">
       <div className="lesson-word" data-phrase={/\s/.test(word.term.trim()) || undefined} style={{ '--intro-word-length': Math.max(1, ...word.term.trim().split(/\s+/).map(token => [...token].length)) } as CSSProperties}>
@@ -56,6 +68,7 @@ export function WordIntroduction({ word, active, busy, audioEnabled, speak, getP
           <span className="lesson-meaning">{word.meaning}</span>
         </p>}
       </div>
+      {context}
       <div className={`lesson-picture introduction-picture${showPicture?' is-revealed':''}`}>
         {showPicture?<img src={word.imageUrl} alt={word.meaning}/>:<svg className="introduction-placeholder" viewBox="0 0 120 120" fill="none" aria-hidden="true"><rect x="24" y="21" width="72" height="78" rx="18" stroke="currentColor" strokeWidth="3"/><circle cx="48" cy="47" r="7" fill="currentColor" opacity=".5"/><path d="m31 82 20-21 14 14 9-9 15 16" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>}
       </div>

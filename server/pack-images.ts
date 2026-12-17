@@ -1,5 +1,21 @@
 import type { IllustrationJob, PackImageStatus, Word } from '../shared/contracts.ts';
-import { AppError, type Store } from './store.ts';
+import path from 'node:path';
+import {existsSync} from 'node:fs';
+import { AppError, safeRelative, type Store } from './store.ts';
+
+export function localImageAvailable(rootDir:string,dataDir:string,url:string){
+  try {
+    if (url.startsWith('/assets/')) {
+      const absolute=path.resolve(rootDir,'public','.'+decodeURIComponent(url));
+      return absolute.startsWith(path.join(rootDir,'public','assets')+path.sep)&&existsSync(absolute);
+    }
+    if (url.startsWith('/media/')) {
+      const relative=decodeURIComponent(url.slice(7));
+      return safeRelative(relative)&&existsSync(path.join(dataDir,relative));
+    }
+  } catch { return false; }
+  return false;
+}
 
 export interface PackImageOptions {
   store: Pick<Store, 'read'>;

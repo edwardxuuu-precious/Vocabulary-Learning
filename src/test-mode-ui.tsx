@@ -22,17 +22,17 @@ export function TestModeEntry({ grant }: { grant?: AssessmentGrant }) {
     try { const result = await api<{ token: string }>('/api/test-mode', { method: 'POST', headers: { Authorization: `Bearer ${grant?.token ?? ''}` } }); enterTestMode(result.token); }
     catch (error) { setError(errorMessage(error)); setBusy(false); }
   };
-  return <section className="test-mode-entry" aria-labelledby="parent-test-entry-title">
-    <div className="parent-workspace-test-title"><ParentSymbol kind="shield" /><h2 id="parent-test-entry-title">家长测试</h2></div>
+  return <details className="test-mode-entry ui-fold">
+    <summary className="parent-workspace-test-title"><ParentSymbol kind="shield" />家长测试</summary>
     <p>试用记录单独保存，素材和云额度共用。</p>
     <button className="button secondary" type="button" disabled={busy || !grant} onClick={() => void enter()}>{busy ? '正在进入…' : '进入测试模式'}</button>
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </details>;
 }
 
 export function TestParentSpace({ state, grant, onGrant, onTest, onExit }: { state: AppState; grant?: AssessmentGrant; onGrant: (grant?: AssessmentGrant) => void; onTest: () => void; onExit: () => void }) {
   return <ParentWorkspace test onExit={onExit}>
-    <PageHeading className="parent-workspace-heading" title="家长测试记录" description="退出测试模式后可管理词表、素材和设置。" actions={<AudioCheck words={state.words}/>}/>
+    <PageHeading className="parent-workspace-heading" symbol={<ParentSymbol kind="result"/>} title="家长测试记录" description="退出测试模式后可管理词表、素材和设置。" actions={<AudioCheck words={state.words}/>}/>
     <ParentRecordSections observations={<BusinessObservationPanel state={state} grant={grant} onGrant={onGrant}/>} challenges={<section className="parent-panel"><h2>测试核验</h2><button className="button primary" onClick={onTest}>核验与现场测试</button><AssessmentReport state={state} /></section>} recordings={<PracticeRecordingHistory grant={grant} onGrant={onGrant} />} overview={<LearningOverview state={state} />} />
   </ParentWorkspace>;
 }

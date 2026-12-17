@@ -10,7 +10,8 @@ import {validateChallengeWav} from '../../server/challenges.ts';
 import {learningBackgrounds} from '../../shared/learning-backgrounds.ts';
 import type {Word, WordPack} from '../../shared/contracts.ts';
 import {launchChildPhones, launchPhones} from './phones.ts';
-import {applyChildReview, blackPhrase, canReviewReading, evaluateReading, needsWordComparison, terms, type Result, type Term, type TrialWord} from './rules.ts';
+import {applyChildReview, blackPhrase, canReviewReading, evaluateReading, needsWordComparison, terms, wordsForChildReview,
+  type Result, type ReviewWord, type Term, type TrialWord} from './rules.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -94,18 +95,20 @@ async function judgeAudio(term: Term, audio: Buffer, signal: AbortSignal, phrase
     if (phrase) return reading.phraseMatched && result.verdict === 'pass'
       ? {verdict: 'pass', detail: '听清了短句中的 black，关键音有支持。'}
       : {verdict: 'retry', detail: '这次还不能确认短句中的 black。'};
+    let alternatives: ReviewWord[] = [];
     if (phones.canCompare() && needsWordComparison(term, reading.phones, result)) {
       const comparison = await phones.compare(term, audio, AbortSignal.any([signal, AbortSignal.timeout(2000)]))
         .catch(() => undefined);
       if (comparison) {
         result = evaluateReading(term, reading.phones, reading.blackReview, comparison);
         if (comparison.openText) result = {...result, wordCandidate: comparison.openText};
+        alternatives = wordsForChildReview(term, comparison);
       }
     }
     if (childPhones?.available() && canReviewReading(result)) {
-      const review = await childPhones.review(term, audio, AbortSignal.any([signal, AbortSignal.timeout(1200)]))
+      const review = await childPhones.review(term, audio, AbortSignal.any([signal, AbortSignal.timeout(1200)]), alternatives)
         .catch(() => undefined);
-      if (review) result = applyChildReview(result, review);
+      if (review) result = applyChildReview(result, review, alternatives);
     }
     return result;
   } catch {

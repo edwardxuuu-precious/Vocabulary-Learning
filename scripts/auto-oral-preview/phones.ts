@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
-import type {BlackReview, ChildReview, Phone, Term, WordComparison} from './rules.ts';
+import type {BlackReview, ChildReview, Phone, ReviewWord, Term, WordComparison} from './rules.ts';
 
 interface Recognition {
   phones: Phone[][];
@@ -71,7 +71,7 @@ function launchModel(python: string, script: string, args: string[], dependencie
       else request.resolve(data);
     });
   });
-  function requestModel(mode: 'phones' | 'words' | 'phrase' | 'child', term: Term, audio: Buffer, signal: AbortSignal) {
+  function requestModel(mode: 'phones' | 'words' | 'phrase' | 'child', term: string, audio: Buffer, signal: AbortSignal, alternatives?: readonly ReviewWord[]) {
     const token = ++serial;
     return new Promise<ModelReply>((resolve, reject) => {
       if (!online || pending.size >= 5 || signal.aborted) {reject(unavailable()); return;}
@@ -80,7 +80,7 @@ function launchModel(python: string, script: string, args: string[], dependencie
       const timer = setTimeout(abort, 8000);
       signal.addEventListener('abort', abort, {once: true});
       pending.set(token, {resolve: reply => {cleanup(); resolve(reply);}, reject: abort});
-      child.stdin.write(JSON.stringify({id: token, mode, term, wav: audio.toString('base64')}) + '\n');
+      child.stdin.write(JSON.stringify({id: token, mode, term, wav: audio.toString('base64'), alternatives}) + '\n');
     });
   }
   return {
@@ -112,25 +112,29 @@ export function launchPhones(python: string, script: string, model: string, word
       const {comparison} = await worker.request('words', term, audio, signal);
       if (!comparison || !validMargins(comparison)) return;
       const alternative = comparison.alternative;
+      const quiz = comparison.quizAlternative;
       const openText = typeof comparison.openText === 'string' ? comparison.openText.trim() : '';
       return {...comparison, openText: openText.length <= 64 && /^[a-z][a-z' -]*$/i.test(openText) ? openText : undefined,
         alternative: alternative && typeof alternative.word === 'string' && validMargins(alternative)
-        ? alternative : undefined};
+          ? alternative : undefined,
+        quizAlternative: quiz && typeof quiz.word === 'string' && (quiz.margin === null || Number.isFinite(quiz.margin))
+          ? quiz : undefined};
     },
   };
 }
 
-export function launchChildPhones(python: string, script: string, runtime: string, terms: readonly Term[]) {
+export function launchChildPhones(python: string, script: string, runtime: string, terms: readonly string[]) {
   const worker = launchModel(python, script, [runtime, ...terms], join(runtime, 'deps'));
   return {
     ready: worker.ready,
     available: worker.available,
     close: worker.close,
-    async review(term: Term, audio: Buffer, signal: AbortSignal) {
-      const {childReview} = await worker.request('child', term, audio, signal);
+    async review(term: string, audio: Buffer, signal: AbortSignal, alternatives: readonly ReviewWord[]) {
+      const {childReview} = await worker.request('child', term, audio, signal, alternatives);
       if (!childReview || typeof childReview.supported !== 'boolean') return;
       const heard = typeof childReview.heard === 'string' && childReview.heard.length <= 64 ? childReview.heard : undefined;
-      return {supported: childReview.supported, heard};
+      const differentWord = alternatives.find(candidate => candidate.word === childReview.differentWord)?.word;
+      return {supported: childReview.supported, heard, differentWord};
     },
   };
 }

@@ -10,6 +10,27 @@ function harness(limit = 160000) {
   return { buffer, events };
 }
 
+test('each capture boundary preserves all PCM samples in order, with a single finish; cancelled captures emit no pending frames',()=>{
+  const samples=[-32000,-125,2,93,0,2745,18500,31999];
+  for(let split=0;split<128;split++){
+    const frames:number[][]=[[]];
+    for(const [i,sample] of samples.entries()){
+      frames.at(-1)!.push(sample);
+      if(i<samples.length-1 && (split & (1<<i)))frames.push([]);
+    }
+    for(let readyAt=0;readyAt<=frames.length;readyAt++){
+      const {buffer,events}=harness();
+      frames.forEach((frame,i)=>{if(i===readyAt)buffer.markReady();buffer.append(pcm(frame));});
+      buffer.markReady();buffer.finish();buffer.finish();
+      assert.deepEqual(events.flat(),[...samples,'finish']);
+    }
+    const {buffer,events}=harness();
+    for(const frame of frames)buffer.append(pcm(frame));
+    buffer.finish();buffer.cancel();buffer.markReady();
+    assert.deepEqual(events,[]);
+  }
+});
+
 test('speech captured immediately on click stays local until ready, then the complete first syllable arrives in order', () => {
   const h = harness();
   h.buffer.append(pcm([101, 102, 103])); h.buffer.append(pcm([201, 202]));

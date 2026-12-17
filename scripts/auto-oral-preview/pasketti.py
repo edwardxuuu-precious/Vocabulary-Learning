@@ -84,17 +84,21 @@ def remove_one(sequence):
     return [sequence[:i] + sequence[i + 1:] for i in range(len(sequence))]
 
 
-def candidates(readings, all_readings):
+def candidates(readings, all_readings, alphabet):
     """Return pronunciations with one phoneme inserted, removed, or changed."""
     near = set()
     for target in readings:
-        deleted = remove_one(target)
-        near.update(set(deleted) & all_readings)
-        for other in all_readings:
-            if len(other) == len(target) + 1 and target in remove_one(other):
-                near.add(other)
-            elif len(other) == len(target) and any(a == b for a, b in zip(deleted, remove_one(other))):
-                near.add(other)
+        near.update(set(remove_one(target)) & all_readings)
+        for index in range(len(target) + 1):
+            prefix, suffix = target[:index], target[index:]
+            for phone in alphabet:
+                inserted = prefix + (phone,) + suffix
+                if inserted in all_readings:
+                    near.add(inserted)
+                if suffix:
+                    replaced = prefix + (phone,) + suffix[1:]
+                    if replaced in all_readings:
+                        near.add(replaced)
     return near - readings
 
 
@@ -130,15 +134,16 @@ class ChildPhones:
         self.ids = {symbol: index for index, symbol in enumerate(groups)}
         self.channels = tuple(channels[0] for channels in groups.values())
         self.merged = tuple((i, group) for i, group in enumerate(groups.values()) if len(group) > 1)
-        dictionary = load_dictionary(runtime / "cmudict.dict.gz")
-        all_readings = set().union(*dictionary.values())
+        self.dictionary = load_dictionary(runtime / "cmudict.dict.gz")
+        all_readings = set().union(*self.dictionary.values())
+        alphabet = set(itertools.chain.from_iterable(all_readings))
         self.words = {}
         for word in words:
-            readings = dictionary[word]
+            readings = self.dictionary.get(word, ())
             expected = self.encode(readings)
-            near = self.encode(candidates(readings, all_readings)) - expected
             if not expected:
-                raise ValueError(f"No supported dictionary pronunciation for {word}")
+                continue
+            near = self.encode(candidates(readings, all_readings, alphabet)) - expected
             self.words[word] = sorted(expected), near
 
     def encode(self, readings):
@@ -155,7 +160,9 @@ class ChildPhones:
         with torch.inference_mode():
             return self.model(**inputs).logits[0].numpy()
 
-    def review(self, wav, term):
+    def review(self, wav, term, alternatives=()):
+        if term not in self.words:
+            return {"supported": False}
         speech = read_speech(wav)
         if not speech:
             return {"supported": False}
@@ -167,10 +174,34 @@ class ChildPhones:
         greedy = tuple(i for i, _ in itertools.groupby(log_probs.argmax(axis=-1)) if i)
         expected, near = self.words[term]
         other = sorted((near | {greedy, ()}) - set(expected))
-        scores = ctc_scores(log_probs, expected + other)
-        margin = float(max(scores[:len(expected)]) - max(scores[len(expected):]))
-        return {"supported": math.isfinite(margin) and margin >= SUPPORT_MARGIN,
-                "heard": self.processor.decode(raw.argmax(axis=-1).tolist()).strip()[:64]}
+        sequences = expected + other
+        scores = dict(zip(sequences, ctc_scores(log_probs, sequences)))
+        margin = max(scores[code] for code in expected) - max(scores[code] for code in other)
+        result = {"supported": bool(math.isfinite(margin) and margin >= SUPPORT_MARGIN),
+                  "heard": self.processor.decode(raw.argmax(axis=-1).tolist()).strip()[:64]}
+        if not result["supported"] and alternatives:
+            target_family = set(expected) | near
+            target_score = max(scores[code] for code in target_family)
+            free_score = max(scores[greedy], scores[()])
+            for candidate in alternatives:
+                word = candidate["word"]
+                alternate = self.encode(self.dictionary.get(word, ()))
+                # A proposed transcription is checked against the free acoustic decode.
+                # Even a close rival can contradict the target if its whole phone sequence
+                # was heard and scores clearly above every target pronunciation and silence.
+                if candidate.get("transcribedRival") and greedy in alternate and greedy not in expected:
+                    if scores[greedy] - max(max(scores[code] for code in expected), scores[()]) >= SUPPORT_MARGIN:
+                        result["differentWord"] = word
+                        break
+                if not alternate or not alternate.isdisjoint(target_family):
+                    continue
+                if candidate.get("requireExactPhones") and greedy not in alternate:
+                    continue
+                best = max(ctc_scores(log_probs, sorted(alternate)))
+                if math.isfinite(best) and best - target_score >= SUPPORT_MARGIN and best >= free_score - SUPPORT_MARGIN:
+                    result["differentWord"] = word
+                    break
+        return result
 
 
 def main():
@@ -184,7 +215,7 @@ def main():
         try:
             request = json.loads(line)
             wav = base64.b64decode(request["wav"], validate=True)
-            send({"id": request["id"], "childReview": phones.review(wav, request["term"])})
+            send({"id": request["id"], "childReview": phones.review(wav, request["term"], request.get("alternatives", ()))})
         except (ValueError, KeyError, OSError, RuntimeError):
             send({"id": request.get("id"), "error": "child-review-unavailable"})
 

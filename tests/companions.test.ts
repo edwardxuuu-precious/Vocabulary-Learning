@@ -38,14 +38,14 @@ test('a task rotation visits all companions before repeating and restores the sa
 test('new image jobs vary the companion without changing the reviewed sense or weakening art rules', () => {
   const input = { term: 'make', meaning: '制作', partOfSpeech: 'verb' as const, interests: [], pictureHint: '把纸折成小船' };
   const prompts = Array.from({ length: 40 }, (_, at) => illustrationPrompt({ ...input, jobId: `fixture-${at}` }));
-  const assignments = prompts.map(prompt => prompt.match(/Assigned supporting companion for this image: ([^.]+)\./)![1]);
+  const assignments = prompts.map(prompt => prompt.match(/Assigned Transformer protagonist for this image: ([^.]+)\./)![1]);
   assert.ok(new Set(assignments).size >= 10);
   assert.equal(prompts[0], illustrationPrompt({ ...input, jobId: 'fixture-0' }));
   for (const prompt of prompts) {
     assert.ok(prompt.includes('"exactChineseMeaning":"制作"'));
     assert.ok(prompt.includes('把纸折成小船'));
-    assert.match(prompt, /at most ONE small Transformer/);
-    assert.match(prompt, /If a companion would confuse the meaning, omit the companion/);
+    assert.match(prompt, /Transformer as the main character/);
+    assert.doesNotMatch(prompt, /omit the companion|when a character is appropriate/);
     assert.match(prompt, /honor that reviewed choice/);
     assert.match(prompt, /No written words/);
   }

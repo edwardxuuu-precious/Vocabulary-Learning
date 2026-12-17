@@ -1,0 +1,112 @@
+body:has(.ui-detail-dialog[open]) {overflow:hidden}
+dialog.ui-detail-dialog {
+  width:min(590px,calc(100% - 2 * var(--ui-gutter)));
+  max-width:none;
+  max-height:none;
+  margin:auto;
+  border:0;
+  padding:0;
+  border-radius:var(--ui-panel-radius);
+  background:var(--ui-surface);
+  color:var(--ui-ink);
+  font:var(--ui-body)/1.5 var(--ui-font);
+  box-shadow:var(--ui-elevation);
+  overflow:hidden;
+  text-align:start;
+}
+.ui-detail-dialog::backdrop {background:var(--ui-scrim);backdrop-filter:blur(5px)}
+.ui-detail-frame {
+  display:flex;
+  flex-direction:column;
+  max-height:calc(100dvh - 2 * var(--ui-gutter));
+  overflow-wrap:anywhere;
+}
+.ui-detail-dialog .ui-detail-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--ui-space-3);
+  padding:var(--ui-space-4) var(--ui-gutter);
+  border-bottom:1px solid var(--ui-divider);
+}
+.ui-detail-dialog .ui-detail-title h2 {margin:0;color:var(--ui-ink);font:700 var(--ui-section-title)/1.35 var(--ui-font)}
+.ui-detail-title button,.ui-detail-pages button {
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  min-height:var(--ui-touch);
+  min-width:var(--ui-touch);
+  color:var(--ui-accent-edge);
+  background:var(--ui-accent-soft);
+  border:1px solid transparent;
+  border-radius:var(--ui-field-radius);
+  padding:6px 12px;
+  font:600 var(--ui-body)/1.4 var(--ui-font);
+}
+.ui-detail-title button {border-radius:50%;padding:0;background:var(--ui-surface-soft);color:var(--ui-ink)}
+.ui-detail-title button:hover,.ui-detail-pages button:enabled:hover {border-color:currentColor}
+.ui-detail-body {padding:var(--ui-gutter);overflow:auto;overscroll-behavior:contain}
+nav.ui-detail-pages {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:var(--ui-space-3);
+  margin-block:var(--ui-space-3);
+  font-size:var(--ui-body);
+  font-variant-numeric:tabular-nums;
+  color:var(--ui-muted);
+}
+.ui-detail-pages button:disabled {color:var(--ui-muted);background:var(--ui-surface-soft);opacity:.65}
+details.ui-fold>summary {
+  display:flex;
+  gap:var(--ui-space-2);
+  align-items:center;
+  min-height:var(--ui-control-height);
+  color:var(--ui-ink);
+  font:600 var(--ui-body)/1.5 var(--ui-font);
+  list-style:none;
+  cursor:pointer;
+  overflow-wrap:anywhere;
+}
+details.ui-fold>summary::-webkit-details-marker {display:none}
+details.ui-fold>summary::after {
+  content:"";
+  flex:none;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  width:8px;
+  height:8px;
+  margin:0 6px 4px auto;
+  transform:rotate(45deg);
+}
+details.ui-fold[open]>summary::after {transform:rotate(225deg);margin-block:5px 0}
+details.ui-fold>summary:hover {color:var(--ui-accent)}
+.ui-facts {display:flex;flex-wrap:wrap;gap:var(--ui-space-2);margin:var(--ui-space-3) 0;align-items:center}
+.ui-facts>span {
+  display:inline-flex;
+  align-items:baseline;
+  gap:6px;
+  padding:5px 10px;
+  font-size:var(--ui-body);
+  color:var(--ui-muted);
+  background:var(--ui-surface-soft);
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+.ui-facts strong {color:var(--ui-ink);font-variant-numeric:tabular-nums}
+@media(max-width:700px) {
+  .ui-detail-dialog .ui-detail-title{padding-block:var(--ui-space-2)}
+  nav.ui-detail-pages{gap:var(--ui-space-2)}
+  .ui-detail-pages button{padding-inline:9px}
+}
+
+dl.ui-key-values {margin:var(--ui-space-3) 0;font:400 var(--ui-body)/1.55 var(--ui-font);color:var(--ui-muted);text-align:start}
+dl.ui-key-values>div {display:grid;grid-template-columns:minmax(5em,22%) minmax(0,1fr);gap:var(--ui-space-3);padding:10px 0;overflow-wrap:anywhere}
+dl.ui-key-values>div+div {border-top:1px solid var(--ui-divider)}
+dl.ui-key-values dt {font-weight:600;color:var(--ui-ink)}
+dl.ui-key-values dd {margin:0}
+.ui-detail-words {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr));gap:var(--ui-space-2);padding:0;margin:var(--ui-space-3) 0;list-style:none}
+.ui-detail-words li {padding:8px;background:var(--ui-surface-soft);border-radius:var(--ui-field-radius);font:700 19px/1.4 var(--ui-word-font);color:var(--ui-ink);overflow-wrap:anywhere}
+@media(max-width:480px) {dl.ui-key-values>div {grid-template-columns:1fr;gap:4px}}

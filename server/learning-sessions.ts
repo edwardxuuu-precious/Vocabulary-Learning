@@ -5,7 +5,7 @@ import { protectNewWordRecallGap } from '../shared/new-word-flow.ts';
 import { entryRecommendation, recommendedEntrySession } from '../shared/entry-recommendation.ts';
 import { adaptiveMainlineActivities } from '../shared/adaptive-mainline.ts';
 import { blankGuidance, ruleGuide, validGuidance } from '../shared/learning-guidance.ts';
-import {entryScopeCurrent,learnedReviewWords,requestEntrySource,sameLearningEntry,validEntrySource} from '../shared/learning-entry.ts';
+import {entryScopeCurrent,learnedReviewWords,parkedLearningSession,requestEntrySource,sameLearningEntry,validEntrySource} from '../shared/learning-entry.ts';
 import { fixedPackGame, randomPackGame } from '../shared/pack-games.ts';
 import { lessonSegment, syncLessonProgress, validLessonPlan } from '../shared/lesson-plan.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -18,7 +18,7 @@ import { latestNewWordGroup } from '../shared/learning-progression.ts';
 import { learningEncounters } from '../shared/learning-history.ts';
 import type { AppState, ChildProfile, Settings, Word, WordPack, SkillProgress, LearningAttempt, LearningSession, IllustrationJob, IntegrationStatus, ImportRow, Skill, LearningStep, ImageReviewSelection } from '../shared/contracts.ts';
 const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
-export function buildLearningSession(data:StoredData,{clock,activeLearningSession}:{clock:()=>Date;activeLearningSession:(data:StoredData)=>LearningSession|null},withGames:boolean|'random',gameOptions:GamePlanOptions,input:LearningStartRequest,readyWordIds?:string[],studyTasks?:LearningTask[]){
+export function buildLearningSession(data:StoredData,{clock,activeLearningSession}:{clock:()=>Date;activeLearningSession:(data:StoredData)=>LearningSession|null},withGames:boolean|'random',gameOptions:GamePlanOptions,input:LearningStartRequest,readyWordIds?:string[],studyTasks?:LearningTask[],explicitNew?:true){
       const body = { ...input } as Record<string, unknown>, requestedMode = body.mode ?? 'recommended', mode = requestedMode === 'lesson' ? 'practice' : requestedMode;
       if(body.entry!==undefined&&(typeof body.entry!=='string'||!['learn','review'].includes(body.entry))||body.entry==='review'&&['lesson','relearn'].includes(String(requestedMode)))throw new AppError('请选择正确的学习或复习入口。','SESSION_ENTRY');
       if (body.strategy !== undefined && (typeof body.strategy!=='string'||!['classic','memory-loop'].includes(body.strategy))) throw new AppError('学习策略无效。');
@@ -30,7 +30,7 @@ export function buildLearningSession(data:StoredData,{clock,activeLearningSessio
       if (mode === 'resume') {
         if (typeof body.sessionId !== 'string' || body.wordIds !== undefined) throw new AppError('请选择要继续的学习。');
         const saved = data.sessions.find(s => s.id === body.sessionId && !s.completedAt && !s.suspendedAt);
-        if (!saved) throw new AppError('这轮学习已结束或素材已变化。', 'SESSION_STALE', 409);
+        if (!saved || data.learningTaskPolicy===1&&parkedLearningSession(saved,data.activeLearningSessionId)) throw new AppError('这轮学习已结束或素材已变化。', 'SESSION_STALE', 409);
         if(body.entry!==undefined&&!sameLearningEntry(saved,body.entry as 'learn'|'review'))throw new AppError('这轮进度属于另一个入口，请回原入口继续。','SESSION_ENTRY_CONFLICT',409);
         if(!entryScopeCurrent(data,saved))throw new AppError('本轮词义或素材已变化，原进度已保留，请家长确认。','SESSION_STALE',409);
         saved.lastResumedAt = clock().toISOString(); data.activeLearningSessionId = saved.id; return saved;
@@ -91,7 +91,7 @@ export function buildLearningSession(data:StoredData,{clock,activeLearningSessio
         const tasks = selectedLearningTasks(data, ids, mode), taskCount = tasks.reduce((sum, task) => sum + task.steps.length, 0);
         plan = { ...plan, tasks, taskCount, taskLimit: Math.max(plan.taskLimit, taskCount), estimatedMinutes: Math.ceil(taskCount * SECONDS_PER_LEARNING_TASK / 60) };
       }
-      if(data.learningTaskPolicy===1){
+      if(data.learningTaskPolicy===1&&!explicitNew){
         const now=clock(),encountered=new Set(learningEncounters(data).filter(row=>Date.parse(row.introducedAt)<=now.getTime()).map(row=>row.wordId));
         if(plan.tasks.some(task=>!encountered.has(task.wordId))){
           const group=latestNewWordGroup(data,now);
@@ -140,7 +140,13 @@ export function buildLearningSession(data:StoredData,{clock,activeLearningSessio
         if (version === 3) session.activities = adaptiveMainlineActivities(session.activities, plan.available, session.gameSeed!, 0, freezeMemoryLoop(session.activities).checkpoints, {familyEnabled:data.settings.familyGamesEnabled===true,contextEnabled:data.settings.contextGamesEnabled===true,...gameOptions});
         if(supportedReview)session.activities=reviewActivitySkins(session.activities);
         if(teachingSequence)session.activities=protectNewWordRecallGap(session.tasks!,session.activities);
-        session.learningPolicy = freezeMemoryLoop(session.activities, version,teachingSequence); session.acknowledgedCheckpoints = [];
+        if(explicitNew&&teachingSequence){
+          session.activities=arrangeMemoryLoop(session.tasks!,session.activities,'spaced-recall-v2');
+          const scheduled=new Set(session.activities.map(a=>a.id));
+          session.tasks=session.tasks!.map(task=>({...task,steps:task.steps.filter(step=>scheduled.has(task.wordId+':'+step))}));
+          session.estimatedMinutes=Math.ceil(session.activities.length*SECONDS_PER_LEARNING_TASK/60);
+        }
+        session.learningPolicy = freezeMemoryLoop(session.activities, version,explicitNew&&teachingSequence?'spaced-recall-v2':teachingSequence); session.acknowledgedCheckpoints = [];
         if(supportedReview){session.learningPolicy.reviewSequence=1;session.reviewSupport={version:1,entries:{}};}
         if(guidedLearning){
           session.learningPolicy.guidanceVersion=1;
@@ -150,5 +156,10 @@ export function buildLearningSession(data:StoredData,{clock,activeLearningSessio
         }
       }
       if (!session.wordIds.length) return session;
+      if(data.learningTaskPolicy===1){
+        for(const previous of data.sessions){
+          if(!previous.completedAt&&!previous.suspendedAt)delete previous.keepForResume;
+        }
+      }
       data.sessions.push(session); data.activeLearningSessionId = session.id; return session;
 }

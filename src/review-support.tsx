@@ -1,3 +1,4 @@
+import {PanelHeading, PictureFrame} from './ui-layout';
 import {useEffect,useRef,useState} from 'react';
 import type {LearningActivity,LearningSession} from '../shared/contracts';
 import {reviewDirection,reviewRetryPlan} from '../shared/review-support';
@@ -12,7 +13,7 @@ export function ReviewHelpDialog({activity,audioEnabled,play,stopAudio,onFailed,
   const hear=async()=>{setPlaying(true);setMessage('');try{const ok=await callbacks.current.play(activity.word.term);if(!active.current)return;if(!ok){setMessage(audioEnabled?'声音暂时播不了，可以重试或先跳过。':'声音已关闭，可以先看看词义。');if(audioEnabled)reportLearningIssue('audio');callbacks.current.onFailed();}}catch{if(active.current)setMessage('声音暂时播不了，可以重试或先跳过。');}finally{if(active.current)setPlaying(false);}};
   useEffect(()=>{active.current=true;ref.current!.showModal();void hear();return()=>{active.current=false;callbacks.current.stopAudio();ref.current?.close();};},[]);
   return <dialog className="learning-help-dialog review-help-dialog" ref={ref} aria-labelledby="review-help-title" onCancel={event=>{event.preventDefault();onClose();}}>
-    <h2 id="review-help-title">一起看看，再练一练</h2><div className="review-help-word"><img src={activity.word.imageUrl} alt={activity.word.meaning}/><strong>{activity.word.term}</strong><p>{activity.word.meaning}</p></div>
+    <PanelHeading id="review-help-title">一起看看，再练一练</PanelHeading><div className="review-help-word"><PictureFrame src={activity.word.imageUrl} alt={activity.word.meaning}/><strong>{activity.word.term}</strong><p>{activity.word.meaning}</p></div>
     <button className="goal-demo" disabled={playing} onClick={()=>void hear()}>{playing?'播放中…':'听示范'}</button>{message&&<p role="status">{message}</p>}
     <button className="lesson-next rule-primary" onClick={onClose}>回到这题，接着练 →</button><div className="rule-support-actions"><button onClick={onSkip}>这次先跳过</button><button onClick={onRest}>先休息，保存进度</button></div>
   </dialog>;
@@ -30,7 +31,7 @@ export function ReviewRetry({session,activity,busy,play,stopAudio,onHelp,onFinis
     {direction!=='recall'&&direction!=='listen'&&<h2>{activity.word.term}</h2>}
     {direction==='recall'&&<><img className="review-retry-picture" src={activity.word.imageUrl} alt={activity.word.meaning}/><h2>{activity.word.meaning}</h2></>}
     {direction==='listen'&&<button className="goal-demo" disabled={busy||playing} onClick={()=>void hear()}>{playing?'播放中…':'听一听'}</button>}
-    {revealed&&<div className="review-help-word"><img src={activity.word.imageUrl} alt={activity.word.meaning}/><strong>{activity.word.term}</strong><p>{activity.word.meaning}</p></div>}
+    {revealed&&<div className="review-help-word"><PictureFrame src={activity.word.imageUrl} alt={activity.word.meaning}/><strong>{activity.word.term}</strong><p>{activity.word.meaning}</p></div>}
     {(direction==='recognize'||direction==='listen')&&!revealed&&activity.choices.length>=2?<div className="goal-picture-choices">{activity.choices.map(word=><button key={word.id} disabled={busy||playing||direction==='listen'&&!heard} aria-label={`再试选择${word.meaning}`} onClick={()=>onFinish('tried',false)}><img src={word.imageUrl} alt={word.meaning}/></button>)}</div>:<button className="lesson-next" disabled={busy||playing} onClick={()=>onFinish('tried',revealed)}>我又想过啦，继续 →</button>}
     <button className="memory-help" disabled={busy||playing} onClick={()=>void help()}>还不会，看看示范</button><button className="flow-rest" disabled={busy||playing} onClick={()=>onFinish('skipped',revealed)}>这次先放这里</button>{message&&<p role="status">{message}</p>}
   </section></main>;

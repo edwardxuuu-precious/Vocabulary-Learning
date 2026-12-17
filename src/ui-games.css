@@ -1,0 +1,234 @@
+/* Registered play boards share the task header. Compact controls still retain
+   an independent touch target. Drawing itself is one continuous surface. */
+.app.screen-play .extra-free-square,.app.screen-play .extra-free-square span,
+.app .task-repair-speaker strong,.app .game-page .pair-listen p,
+.app .oral-practice-heading small,.app .oral-skip,.app .ext-help-text,.app .ext-hint {
+  color:var(--ui-muted)
+}
+.app .task-repair-choices button :is(span,strong),.app .task-repair-speaker strong,
+.app .game-page .pair-listen p,.app.screen-play .oral-practice .oral-message,.app .ext-slot span {
+  font-size:var(--ui-caption)
+}
+.app.screen-play .oral-practice .oral-record:not(.is-recording) {
+  color:var(--ui-accent-edge);background:var(--ui-accent-soft)
+}
+.app.screen-play .oral-practice .oral-message {color:var(--ui-muted)}
+.app .game-page .ext-help {
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-space-1);flex:none;
+  padding:0 var(--ui-space-3);border-radius:var(--ui-pill);font-size:var(--ui-caption);font-weight:700;
+  width:auto;height:var(--ui-touch);min-height:var(--ui-touch);
+  color:var(--ui-accent-edge);background:var(--ui-accent-soft);border:0
+}
+.app .ext-sequence small {background:var(--ui-accent-edge)}
+.app .game-page :is(.ext-sentence>button,.ext-keyboard button,.batch-palette button) {
+  min-width:var(--ui-touch);min-height:var(--ui-touch)
+}
+.app .batch-page .batch-palette {flex-wrap:wrap;gap:var(--ui-space-2);justify-content:center}
+.app .batch-page .batch-palette button {padding:0;flex-shrink:0;font-weight:700;color:var(--ui-ink)}
+.app .batch-page .batch-palette .ink-1 {color:white}
+.app .batch-page .batch-pixels {min-width:192px;min-height:128px;touch-action:none}
+.app .batch-page .batch-pixels button:focus-visible {outline:3px solid var(--ui-accent-edge);outline-offset:-3px}
+.app .batch-page .batch-cover-grid {min-height:144px;flex-shrink:0}
+.app .game-page .ext-push-grid .has-box {color:var(--ui-ink)}
+.app .game-page .ext-push-grid button {min-height:var(--ui-touch);padding:0}
+@media(max-width:700px) {
+  .app.screen-play .game-page .ext-sound-cards {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-2);
+    width:100%;max-width:340px
+  }
+  .app.screen-play .game-page .ext-sound-cards :is(.game-audio,.ext-question) {
+    width:100%;min-width:0;padding-inline:var(--ui-space-1)
+  }
+  .app .game-page .ext-keyboard {gap:var(--ui-space-1)}
+  .app .game-page .ext-push-grid {
+    width:min(100%,350px);max-width:none;grid-template-columns:repeat(6,minmax(0,1fr));
+    gap:var(--ui-space-1);padding:var(--ui-space-1)
+  }
+}
+@media(max-width:400px) {
+  .app .batch-page .batch-palette {gap:var(--ui-space-1);width:236px}
+  .app .game-page .ext-push-grid {
+    width:clamp(280px,calc(100vw - 2 * var(--ui-gutter) - 15px),310px);
+    padding:2px;gap:2px;justify-self:center;align-self:center
+  }
+}
+
+.app.screen-play .recall-practice :is(.recall-listen-again,.recall-skip) {
+  min-height:var(--ui-touch);font-size:var(--ui-caption);color:var(--ui-accent-edge)
+}
+.app.screen-play .recall-demo-rounds span:not(.is-current):not(.is-done) b {color:var(--ui-muted)}
+
+/* A text-sized target over a picture can cover its neighbour. Keep markers
+   anchored to the illustration, with full-sized choices in normal flow. */
+.app .ext-parts .ext-whole {justify-self:center;aspect-ratio:1;width:min(100%,320px);min-height:0}
+.app .ext-parts .ext-whole>img {height:100%;object-fit:contain}
+.app .ext-parts .part-number {
+  display:inline-grid;place-items:center;width:28px;height:28px;border-radius:var(--ui-pill);
+  background:var(--ui-accent-edge);color:var(--ui-surface);font:700 var(--ui-caption)/1 var(--ui-number)
+}
+.app .ext-parts .part-marker {
+  display:grid;place-items:center;width:var(--ui-touch);height:var(--ui-touch);padding:0;
+  position:absolute;transform:translate(-50%,-50%);border:0;background:transparent;opacity:1
+}
+.app .ext-parts .part-marker .part-number {outline:2px solid var(--ui-surface)}
+.app .ext-parts button.part-marker:enabled:is(:hover,:focus-visible) .part-number {color:var(--ui-ink);background:var(--ui-sun)}
+.app .ext-parts .part-controls {width:100%;display:grid;gap:var(--ui-space-4);min-width:0}
+.app .ext-parts .ext-slots {position:static;gap:var(--ui-space-2)}
+.app .ext-parts .ext-slot {
+  position:static;transform:none;flex:1 0 auto;min-height:var(--ui-touch);min-width:0;
+  padding:var(--ui-space-2);background:var(--ui-surface);border-radius:var(--ui-control-radius)
+}
+.app .ext-parts .ext-slot>span {display:inline-flex;align-items:center;gap:var(--ui-space-1);font-size:var(--ui-caption)}
+.app .ext-parts .ext-slot>div:empty {display:none}
+.app .ext-parts .ext-slot:has(.ext-placed) {border-style:solid;border-color:var(--ui-accent)}
+@media(max-width:760px){
+  .app .ext-parts .ext-whole {width:min(100%,208px)}
+  .app .ext-parts .ext-workspace {gap:var(--ui-space-3)}
+}
+
+/* Use one feedback position for all boards. Keep a retry visibly distinct
+   from both an independent answer and a self-reported practice. */
+.app.screen-play .game-page .game-action-inner {gap:var(--ui-space-3);justify-content:flex-start}
+.app .game-page .game-response {
+  display:flex;align-items:center;gap:var(--ui-space-2);font-size:var(--ui-body);
+  font-weight:700;line-height:1.5;color:var(--ui-accent-edge);text-wrap:balance
+}
+.app .game-page .game-response:empty {display:none}
+.app .game-page .game-response>span {
+  display:grid;place-items:center;flex:none;width:32px;height:32px;
+  border-radius:var(--ui-pill);background:var(--ui-accent-soft);font-size:var(--ui-section-title)
+}
+.app .game-page .game-response[data-tone=correct] {color:var(--ui-success)}
+.app .game-page .game-response[data-tone=correct]>span {background:var(--ui-mint)}
+.app .game-page .game-response[data-tone=try] {color:var(--ui-warning)}
+.app .game-page .game-response[data-tone=try]>span {background:var(--ui-honey)}
+.app .game-page .game-response:not(:empty)+.game-skip {margin-left:auto}
+.app .game-page .game-response:not(:empty)~.game-skip+.game-next {margin-left:0}
+.app.screen-play .game-page .game-action-inner>.game-next,
+.app.screen-play .game-page.game-extra-listen-first .game-action-inner>.game-next {
+  min-height:var(--ui-primary-height);min-width:148px;border-radius:var(--ui-control-radius);
+  background:var(--ui-accent);border:0;color:var(--ui-surface);box-shadow:var(--ui-button-shadow)
+}
+.app.screen-play .game-page .game-action-inner>.game-next:enabled:hover {background:var(--ui-accent-hover)}
+.app .game-page .game-picture-mark.is-order,.app .game-page .ext-check {
+  background:var(--ui-accent-edge);color:var(--ui-surface);font:700 var(--ui-body)/1 var(--ui-number)
+}
+.app .game-page:has(.game-response[data-tone=try]) :is(.game-picture.is-retry,.ext-slot.is-picked,.game-picture.is-picked,.ext-tile.is-picked) {
+  border-color:var(--ui-amber);background:var(--ui-warm)
+}
+.app .game-page:has(.game-response[data-tone=try]) :is(.game-picture-mark,.ext-check) {
+  background:var(--ui-honey);color:var(--ui-warning)
+}
+.app .game-page :is(.game-picture.is-correct,.game-picture.is-picked,.extra-picture.is-correct,.ext-tile.is-picked,.ext-slot.is-picked):disabled,
+.app .game-page .batch-cover-grid button:disabled {opacity:1}
+.app .game-page .ext-slot.is-picked>span {color:var(--ui-ink);background:var(--ui-surface);border-radius:var(--ui-space-2)}
+.app .game-page .lesson-review {font-size:var(--ui-caption);color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .game-page .ext-help svg {width:19px;height:19px}
+.app .game-page .ext-help[aria-expanded=true] {color:var(--ui-surface);background:var(--ui-accent-edge)}
+.app .game-page .ext-help-text:not([hidden]) {
+  padding:var(--ui-space-3) var(--ui-space-4);width:min(100%,32em);line-height:1.65;
+  font-size:var(--ui-body);text-align:start;text-wrap:pretty;
+  border-radius:var(--ui-control-radius);background:var(--ui-surface-soft);color:var(--ui-ink)
+}
+.app .game-page .ext-secondary-actions:empty {display:none}
+.app .game-page .batch-cover-grid .peek-window {position:absolute;inset:0;overflow:hidden}
+.app .game-page .extra-sound-row:not(.is-correct) button:last-child {background:var(--ui-accent);border-color:var(--ui-accent);color:var(--ui-surface)}
+.app .game-page .extra-memory-picture.is-empty span {color:var(--ui-muted)}
+.app.screen-play .game-page.game-extra-listen-first .game-audio-label {color:var(--ui-accent-edge)}
+.app .task-rule-demo .demo-control:enabled {color:var(--ui-accent-edge)}
+.app .game-page .ext-seesaw {max-width:100%;gap:var(--ui-space-3);padding:var(--ui-space-2);transform:none}
+.app .game-page .ext-seesaw>:is(img,div) {min-width:0;max-width:42%;object-fit:contain;color:var(--ui-muted)}
+.app .game-page .batch-draw-area.is-comparing :is(.batch-palette,.batch-small) {display:none}
+.app .game-page .batch-draw-area.is-comparing .batch-pixels {opacity:1}
+@media(max-width:700px){
+  .app .game-page .game-action-inner .game-response:not(:empty) {flex-basis:100%}
+  .app .game-page .game-response:not(:empty)+.game-skip {margin-left:0}
+  .app .game-page .game-action-inner .game-response:is([data-tone=correct],[data-tone=practice]):not(:empty) {
+    flex:1 1 105px;min-width:0
+  }
+  .app.screen-play .game-page .game-action-inner .game-response:is([data-tone=correct],[data-tone=practice])+.game-next:only-of-type {
+    min-width:100px;width:auto;max-width:100%;padding-inline:var(--ui-space-3)
+  }
+  .app .game-page .game-response:not(:empty)~.game-skip+.game-next {margin-left:auto}
+  .app.screen-play .game-page .game-action-inner>.game-next:only-of-type {width:100%;max-width:100%}
+  .app.screen-play .game-page .game-action-inner>.game-skip+.game-next {min-width:0;max-width:none;padding-inline:var(--ui-space-3)}
+  .app .game-page .batch-draw-area.is-comparing {flex-direction:column;gap:var(--ui-space-3)}
+  .app .game-page .batch-draw-area.is-comparing .batch-main-picture {width:144px;height:144px}
+  .app .game-page .part-controls .ext-slots {display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+  .app .game-page .part-controls .ext-slot {width:100%;padding:var(--ui-space-1)}
+  .app .game-page .part-controls .ext-slot>span {flex-direction:column}
+  .app .game-page .part-controls .ext-placed {width:var(--ui-touch);height:var(--ui-touch)}
+  .app .game-page .part-controls .ext-placed img {width:100%;height:100%}
+  .app.screen-play .game-page .extra-picture .extra-choice-result {right:var(--ui-space-1);top:var(--ui-space-1);padding:0;width:26px;height:26px;gap:0;justify-content:center}
+  .app.screen-play .game-page .extra-picture .extra-choice-result>span {font-size:var(--ui-body)}
+  .app.screen-play .game-page .extra-picture .extra-choice-result>.choice-result-text {display:none}
+}
+
+.app.screen-play .game-page .extra-picture .extra-choice-result>.choice-result-text {
+  width:auto;height:auto;line-height:1.35;background:none;color:inherit;font-size:var(--ui-caption)
+}
+
+/* A practice round has a name and a word count, never an inferred score. */
+.app .game-round-hero {
+  display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);
+  padding:clamp(var(--ui-space-4),4vw,var(--ui-space-8));
+  border-radius:var(--ui-card-radius);background:var(--ui-spotlight);color:var(--ui-surface)
+}
+.app .game-round-hero .game-round-label {
+  display:inline-block;background:var(--ui-sun);color:var(--ui-ink);font-weight:750;font-size:var(--ui-caption);
+  padding:var(--ui-space-1) var(--ui-space-3);border-radius:var(--ui-pill)
+}
+.app .reward-main-card .game-round-hero h1 {
+  color:var(--ui-surface);margin:var(--ui-space-3) 0 var(--ui-space-2);
+  font-size:clamp(var(--ui-section-title),4.7vw,var(--ui-page-title));line-height:1.3;text-wrap:balance
+}
+.app .game-round-hero p {margin:0;color:var(--ui-surface);font-size:var(--ui-body)}
+.app .game-round-hero p strong {font:800 var(--ui-task-title)/1.3 var(--ui-number);color:var(--ui-sunlit)}
+.app .growth-reward .game-round-hero .reward-companion {
+  width:clamp(64px,20vw,144px);height:auto;aspect-ratio:1;flex-shrink:0;
+  background:radial-gradient(circle,#ffffff38,transparent 70%)
+}
+.app .game-round-hero .reward-companion img {width:100%;height:100%;object-fit:contain}
+.app .reward-focused .game-round-hero+.reward-word-pictures {align-items:flex-start;gap:var(--ui-space-3)}
+.app .reward-focused .game-round-hero+.reward-word-pictures>span {
+  display:grid;gap:var(--ui-space-2);aspect-ratio:auto;max-width:30%;min-width:0;overflow:visible;
+  color:var(--ui-ink);font:700 clamp(var(--ui-body),3vw,var(--ui-section-title))/1.3 var(--ui-word-font);
+  overflow-wrap:anywhere;text-align:center
+}
+.app .game-round-hero+.reward-word-pictures img {width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.app .game-round-hero+.reward-word-pictures b {max-width:100%;min-width:0}
+
+/* Action rehearsals share the actual game instructions without answer data. */
+.app .task-help-dialog .task-help-content:empty {display:none}
+.app .task-help-dialog .game-walkthrough ol {display:grid;gap:var(--ui-space-3);margin:0;padding:0;list-style:none}
+.app .task-help-dialog .game-guide-step,
+.app .task-help-dialog .game-guide-tip {
+  width:100%;display:flex;align-items:center;gap:var(--ui-space-3);
+  min-height:var(--ui-primary-height);padding:var(--ui-space-3);
+  font-size:var(--ui-body);font-weight:650;line-height:1.5;text-align:start;
+  color:var(--ui-muted);background:var(--ui-surface-soft);
+  border:2px solid transparent;border-radius:var(--ui-control-radius);opacity:1
+}
+.app .task-help-dialog .game-guide-step[aria-current] {border-color:var(--ui-accent);color:var(--ui-accent-edge);background:var(--ui-accent-soft)}
+.app .task-help-dialog .game-guide-step[data-done=true] {color:var(--ui-success);background:var(--ui-mint)}
+.app .task-help-dialog .guide-icon,.app .task-help-dialog .guide-number {
+  display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;
+  background:var(--ui-surface);border-radius:var(--ui-field-radius)
+}
+.app .task-help-dialog .guide-number {margin-left:auto;border-radius:var(--ui-pill);width:28px;height:28px}
+.app .task-help-dialog .guide-number svg {width:20px;height:20px}
+.app .task-help-dialog .game-guide-step[aria-current] .guide-icon {background:var(--ui-accent);color:var(--ui-surface)}
+.app .task-help-dialog .task-rule-reset {min-height:var(--ui-touch);font-size:var(--ui-caption);color:var(--ui-accent-edge)}
+.app .task-help-dialog .task-help-footer .help-primary {
+  background:var(--ui-accent);border-radius:var(--ui-control-radius);
+  box-shadow:var(--ui-button-shadow);color:var(--ui-surface);min-height:var(--ui-control-height)
+}
+@media(max-width:600px){
+  .app .task-help-dialog .task-help-footer {
+    display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"primary primary" "skip rest";
+    gap:var(--ui-space-1) var(--ui-space-2);padding:var(--ui-space-3) var(--ui-space-4)
+  }
+  .app .task-help-dialog .task-help-footer .help-skip,
+  .app .task-help-dialog .task-help-footer .help-rest {justify-self:stretch;color:var(--ui-muted);font-size:var(--ui-caption)}
+  .app .task-help-dialog .task-help-footer .help-primary {justify-self:stretch;width:100%}
+}

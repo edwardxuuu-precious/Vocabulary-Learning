@@ -1,3 +1,5 @@
+import {DetailDialog} from './ui-details';
+import {ActionButton} from './ui-layout';
 import { useEffect, useRef, useState } from 'react';
 import type { AppState, IllustrationJob, PackAudioStatus, PackImageStatus, Word } from '../shared/contracts';
 import { api, errorMessage, post } from './api';
@@ -5,6 +7,7 @@ import { imageReviewSnapshot, isPreparedImage, reconcileImageSelections, selectV
 import { PackImageProgress } from './pack-image-status';
 import { packPreparation } from './pack-workflow';
 import { PreparationSteps } from './preparation-steps';
+import { quizPicture } from '../shared/assessment-picture';
 import { partOfSpeechLabels } from '../shared/vocabulary';
 import './pack-image-review.css';
 
@@ -22,7 +25,7 @@ const pageSize = 24;
 interface RedrawFeedback { phase: 'submitting' | 'accepted' | 'error'; imageUrl: string; message: string }
 
 export function PackImageReview({ state, packId, setPackId, status, statusError, refreshImages, reload, report, editWord, backToPacks, audioStatus, handoff }: ImageReviewProps) {
-  const [filter, setFilter] = useState('review'), [page, setPage] = useState(1);
+  const [choice, setFilter] = useState(''), [page, setPage] = useState(1);
   const [selections, setSelections] = useState<ImageReviewSelection[]>([]);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
   const [loadedImages, setLoadedImages] = useState<Set<string>>(new Set());
@@ -35,6 +38,7 @@ export function PackImageReview({ state, packId, setPackId, status, statusError,
   const pack = state.packs.find(item => item.id === packId);
   const words = state.words.filter(word => word.packId === packId);
   const redrawingIds = new Set(Object.entries(redraws).filter(([, value]) => value.phase !== 'error').map(([id]) => id));
+  const filter=choice||(words.length&&words.every(w=>w.assetStatus==='approved')?'approved':'review');
   const filtered = words.filter(word => filter === 'all' || word.assetStatus === filter || redrawingIds.has(word.id) || (filter === 'review' && word.assetStatus === 'generating'));
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages), shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -44,7 +48,7 @@ export function PackImageReview({ state, packId, setPackId, status, statusError,
   const validSelectedIds = new Set(validSelections.map(item => item.wordId));
   const working = status?.status === 'running' || status?.status === 'queued';
   const ready = pack ? packPreparation(pack, state.words, audioStatus) : null;
-  useEffect(() => { setSelections([]); setEnlarged(null); setPage(1); setFilter('review'); setNotice(''); setError(''); }, [packId]);
+  useEffect(() => { setSelections([]); setEnlarged(null); setPage(1); setFilter(''); setNotice(''); setError(''); }, [packId]);
   useEffect(() => {
     setRedraws(previous => {
       const next = { ...previous }; let changed = false;
@@ -64,11 +68,6 @@ export function PackImageReview({ state, packId, setPackId, status, statusError,
       if (!word || word.imageUrl !== enlarged.imageUrl || word.term !== enlarged.term || word.meaning !== enlarged.meaning || (word.learningVersion ?? 0) !== (enlarged.learningVersion ?? 0)) setEnlarged(null);
     }
   }, [packId, state.words, selections, enlarged, failedImages, loadedImages]);
-  useEffect(() => {
-    if (!enlarged) return;
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setEnlarged(null); };
-    window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close);
-  }, [enlarged]);
   const act = async (action: () => Promise<void>) => {
     if (mutation.current) return;
     mutation.current = true; setBusy(true); setError('');
@@ -123,10 +122,10 @@ export function PackImageReview({ state, packId, setPackId, status, statusError,
   return <section className="image-review-panel" aria-labelledby="image-review-heading">
     <button className="prep-text-button review-back" disabled={busy} onClick={backToPacks}>← 返回备课</button>
     <PreparationSteps active={3} pack={pack} words={state.words} audio={audioStatus} />
-    <div className="review-heading"><div><span className="prep-kicker">第 3 步</span><h2 id="image-review-heading">检查图片，再交给孩子</h2><p>{pack?.title || '请选择词表'}{pack?.isSample ? ' · 开发示例，非正式词表' : ''}</p></div><details className="prep-review-switch"><summary>切换词表</summary><label htmlFor="asset-pack">当前词表<select id="asset-pack" value={packId} disabled={busy} onChange={event => changePack(event.target.value)}>{!state.packs.length && <option value="">还没有词表</option>}{state.packs.map(item => <option key={item.id} value={item.id}>{item.isSample ? '示例 / ' : ''}{item.title}</option>)}</select></label></details></div>
-    {(working || status?.pending || status?.failed || statusError || status?.error) ? <details className="prep-review-progress"><summary>准备进度与补缺{working ? ' · 正在画图' : ''}</summary><PackImageProgress status={status} error={statusError} words={words} /><div className="image-generation-actions">{working ? <button className="prep-secondary" disabled={busy} onClick={() => prepare(true)}>停止准备图片</button> : <button className="prep-secondary" disabled={busy || !pack || !words.some(word => word.assetStatus === 'draft' || word.assetStatus === 'error') || !state.integrations.codex.configured} onClick={() => prepare(false)}>补齐图片</button>}<span>使用 Codex OAuth 现有额度，不充值；已有可审核图片会保留。</span></div></details> : null}
+    <div className="review-heading"><div><h2 id="image-review-heading">{pack?.enabled?'查看词图':'检查图片，再交给孩子'}</h2><p>{pack?.title || '请选择词表'}{pack?.isSample ? ' · 开发示例，非正式词表' : ''}</p></div><details className="prep-review-switch"><summary>切换词表</summary><label htmlFor="asset-pack">当前词表<select id="asset-pack" value={packId} disabled={busy} onChange={event => changePack(event.target.value)}>{!state.packs.length && <option value="">还没有词表</option>}{state.packs.map(item => <option key={item.id} value={item.id}>{item.isSample ? '示例 / ' : ''}{item.title}</option>)}</select></label></details></div>
+    {(working || status?.pending || status?.failed || statusError || status?.error) ? <details className="prep-review-progress"><summary>准备进度与补缺{working ? ' · 正在画图' : ''}</summary><PackImageProgress status={status} error={statusError} words={words} /><div className="image-generation-actions">{working ? <button className="prep-secondary" disabled={busy} onClick={() => prepare(true)}>停止准备图片</button> : <button className="prep-secondary" disabled={busy || !pack || !words.some(word => word.assetStatus === 'draft' || word.assetStatus === 'error') || !state.integrations.codex.configured} onClick={() => prepare(false)}>补齐图片</button>}<span>只用现有额度，保留待审核图片。</span></div></details> : null}
     {!state.integrations.codex.configured && words.some(word => word.assetStatus === 'draft' || word.assetStatus === 'error') && <p className="pack-error">Codex 生图尚未连接。请到“设置”连接官方账号，再继续准备缺图。已有图片与词表会保留。</p>}
-    <div className="image-review-checklist"><strong>核对后再勾选</strong><p>图片符合中文意思、适合孩子，且没有英文答案。拿不准先不选。</p></div>
+    {filter!=='approved'&&<div className="image-review-checklist"><strong>核对后再勾选</strong><p>第一眼能认出变形金刚主角。看它在做什么、和什么互动，能看懂中文词义。图中不能出现英文答案。</p></div>}
     <div className="asset-filters" role="group" aria-label="图片审核筛选">{[{ id: 'review', text: '待确认' }, { id: 'approved', text: '已确认' }, { id: 'all', text: '全部' }].map(item => <button key={item.id} disabled={busy} aria-pressed={filter === item.id} className={filter === item.id ? 'active' : ''} onClick={() => { setFilter(item.id); setPage(1); setSelections([]); setNotice(''); }}>{item.text}<span>{words.filter(word => item.id === 'all' || word.assetStatus === item.id).length}</span></button>)}</div>
 
     {error && <p className="pack-error" role="alert">{error}</p>}{notice && <p className="image-selection-notice" role="status">{notice}</p>}
@@ -139,13 +138,23 @@ export function PackImageReview({ state, packId, setPackId, status, statusError,
         {review && <label className="review-select"><input type="checkbox" disabled={busy || !loadedImages.has(word.imageUrl)} checked={validSelectedIds.has(word.id)} onChange={() => toggle(word)} /><span>{loadedImages.has(word.imageUrl) ? '这张符合词义，加入确认' : '图片加载成功后可审核'}</span></label>}
         {redrawFeedback ? <p className={redrawFeedback.phase === 'error' ? 'asset-error review-redraw-feedback' : 'review-redraw-feedback'} role={redrawFeedback.phase === 'error' ? 'alert' : 'status'}>{redrawFeedback.message}</p> : word.error ? <p className="asset-error" role="alert">{word.error}</p> : redrawing ? <p className="review-redraw-feedback" role="status">正在重画，旧图先保留；完成后请重新确认。</p> : null}
         {!state.integrations.codex.configured && <p className="asset-error review-redraw-feedback">Codex 尚未连接，请到设置连接后重画。</p>}
+        {word.assetStatus==='approved' && realImage && !failed && <label className="review-picture-use"><input type="checkbox"
+          checked={quizPicture(word)} disabled={busy||redrawing||!loadedImages.has(word.imageUrl)}
+          onChange={event=>{const use=event.target.checked?'quiz':'study';void act(async()=>{
+            await api(`/api/words/${encodeURIComponent(word.id)}`,{method:'PATCH',body:JSON.stringify({pictureTest:{use,imageUrl:word.imageUrl,learningVersion:word.learningVersion??0}})});
+          });}}/>单看图片能判断这个词义，可用于选图题</label>}
         <div className="review-card-actions"><button className="text-button" disabled={busy || redrawing || !state.integrations.codex.configured} onClick={() => void redraw(word)}>{redrawFeedback?.phase === 'submitting' ? '提交中…' : redrawing ? '正在重画…' : realImage ? '重新画一张' : '生成插画'}</button><button className="text-button" disabled={busy || redrawing} onClick={() => edit(word)}>编辑词义</button></div>
       </article>;
     })}</div>
-    <div className="image-selection-toolbar"><div><button className="text-button" disabled={busy || !visibleSnapshots.length} onClick={selectPage}>选择本页（{visibleSnapshots.length}）</button><button className="text-button" disabled={busy || !validSelections.length} onClick={() => { setSelections([]); setNotice(''); }}>取消选择</button><span>已选 {validSelections.length} 张</span></div></div>
+    {(visibleSnapshots.length>0||validSelections.length>0)&&<div className="image-selection-toolbar"><div><button className="text-button" disabled={busy || !visibleSnapshots.length} onClick={selectPage}>选择本页（{visibleSnapshots.length}）</button><button className="text-button" disabled={busy || !validSelections.length} onClick={() => { setSelections([]); setNotice(''); }}>取消选择</button><span>已选 {validSelections.length} 张</span></div></div>}
     {!shown.length && <div className="prep-review-empty"><span aria-hidden="true">{ready?.canEnable ? '✓' : '▧'}</span><h3>{filter === 'review' && ready?.approved ? '图片已确认' : filter === 'review' && working ? '小栗正在画图' : '这里暂时没有图片'}</h3><p>{filter === 'review' && ready?.canEnable ? `${ready.approved} 个词已备好，可以交给孩子了。` : filter === 'review' && ready?.approved ? audioStatus ? '图片已确认，发音还没备好。返回备课可以补齐。' : '图片已确认，正在检查发音缓存。' : filter === 'review' && working ? '画好一张，就会出现在这里。' : '可切换“全部”查看，或返回备课补齐素材。'}</p></div>}
     {pages > 1 && <nav className="image-pagination" aria-label="图片审核分页"><button className="button secondary compact-button" disabled={busy || currentPage <= 1} onClick={() => { setPage(currentPage - 1); setSelections([]); }}>上一页</button><span>第 {currentPage} / {pages} 页 · 每页最多 {pageSize} 张</span><button className="button secondary compact-button" disabled={busy || currentPage >= pages} onClick={() => { setPage(currentPage + 1); setSelections([]); }}>下一页</button></nav>}
     <footer className="prep-review-footer"><div><strong>{validSelections.length ? `已选择 ${validSelections.length} 张图片` : ready?.reviewing ? `还有 ${ready.reviewing} 张待确认` : ready?.canEnable ? `${ready.approved} 个词可以学习` : '还差一点就准备好啦'}</strong><p>{validSelections.length ? pack?.enabled ? '词表已启用，确认的图片会加入孩子学习。' : '确认只批准当前所见的图片，不会自动启用词表。' : ready?.reviewing ? '勾选图片，再点击确认。已备好的部分也可返回备课先交给孩子。' : ready?.canEnable ? ready.approved < ready.total ? '其余词备好后再加入，孩子先学已确认的部分。' : '发音和图片均已准备好。' : pack && !audioStatus ? '正在核对本机发音缓存，请稍等。' : ready?.blockedReason || '请先选择词表。'}</p></div>{validSelections.length ? <button className="prep-primary" disabled={busy} onClick={approve}>确认 {validSelections.length} 张图片<span>✓</span></button> : <button className="prep-primary" disabled={busy || !ready?.canEnable || !pack || Boolean(ready.reviewing)} onClick={() => void act(async () => { if (pack) await handoff(pack.id); })}>{ready?.reviewing ? '勾选图片后确认' : pack?.enabled ? '去孩子首页' : ready?.canEnable && ready.approved < ready.total ? `先学这 ${ready.approved} 个词` : '给孩子学习'}<span>→</span></button>}</footer>
-    {enlarged && <div className="modal-backdrop image-preview-backdrop" onClick={event => { if (event.target === event.currentTarget) setEnlarged(null); }}><section className="modal image-review-modal" role="dialog" aria-modal="true" aria-labelledby="image-preview-title"><button autoFocus className="icon-button modal-close" onClick={() => setEnlarged(null)} aria-label="关闭大图">×</button><div><h2 id="image-preview-title">{enlarged.term}</h2><p>{enlarged.meaning}</p></div><img src={enlarged.imageUrl} alt={`${enlarged.term}：${enlarged.meaning}的大图审核`} onError={() => imageFailed(enlarged.imageUrl)} /><p className="image-preview-note">请核对中文义项、画面适宜性和是否泄露英文答案。</p><button className="button secondary" onClick={() => setEnlarged(null)}>看好了，返回审核列表</button></section></div>}
+    {enlarged && <DetailDialog title={<span lang="en">{enlarged.term}</span>} closeLabel="关闭大图" className="image-review-modal" onClose={()=>setEnlarged(null)}>
+      <p className="review-meaning">{enlarged.meaning}</p>
+      <img src={enlarged.imageUrl} alt={enlarged.term+'：'+enlarged.meaning+'的大图审核'} onError={()=>imageFailed(enlarged.imageUrl)}/>
+      <p className="image-preview-note">核对变形金刚主角、词义和画面中是否出现英文答案。</p>
+      <ActionButton onClick={()=>setEnlarged(null)}>返回审核列表</ActionButton>
+    </DetailDialog>}
   </section>;
 }

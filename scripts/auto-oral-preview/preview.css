@@ -24,13 +24,20 @@ body { margin: 0; font-family: var(--ui-font, "Segoe UI", "Microsoft YaHei UI", 
   display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 5px;
   min-height: 52px; padding: 8px 12px; border-radius: 14px;
   font-size: clamp(20px, 3vw, 27px); line-height: 1.25; font-weight: 750; color: #3e5285; background: #ebeffa;
+  overflow-wrap: anywhere;
 }
 .five-feedback[data-verdict="pass"] { color: #20583c; background: #e2f5e9; }
-.five-feedback[data-verdict="practice"], .five-feedback[data-verdict="retry"] { color: #765017; background: #fdf0d8; }
-.five-feedback-detail { margin: 0.5rem 0 0; font-size: 1rem; line-height: 1.5; color: #344866; }
+.five-feedback[data-verdict="practice"] { color: var(--ui-error); background: #fcece7; }
+.five-feedback:is([data-verdict="retry"],[data-verdict="pending"]):not([data-issue]) { color: var(--ui-warning); background: #fdf0d8; }
+.five-feedback-detail { margin: 0.5rem 0 0; font-size: 1rem; line-height: 1.5; color: #344866; overflow-wrap: anywhere; }
 .five-reading-evidence { margin-top: 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: #344866; overflow-wrap: anywhere; }
 .five-reading-evidence p { margin: 0.25rem 0; }
 .five-mic .quest-primary { min-height: 52px; }
+.five-answer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.five-answer-actions .ui-secondary { min-height: 48px; }
+.five-answer-details { max-width: 100%; color: #405576; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.five-answer-details summary { cursor: pointer; padding: 10px 8px; }
+.five-answer-details p { margin: 0 0 4px; }
 .five-level { width: min(100%, 150px); height: 12px; }
 .five-recording-status { font-size: 15px; color: #405576; margin: 0; }
 .five-question-actions { border-top: 1px solid #edf0f7; padding: 12px clamp(16px, 4vw, 38px); }
@@ -38,7 +45,7 @@ body { margin: 0; font-family: var(--ui-font, "Segoe UI", "Microsoft YaHei UI", 
 .five-totals, .five-report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
 .five-totals span, .five-mark { color: #475775; background: #e8edf7; border-radius: 10px; padding: 6px 9px; font-size: 14px; }
 .five-totals [data-verdict="pass"], .five-mark[data-verdict="pass"] { color: #24634a; background: #e3f5ea; }
-.five-totals [data-verdict="practice"], .five-mark[data-verdict="practice"] { color: #78541d; background: #fbefd8; }
+.five-totals [data-verdict="practice"], .five-mark[data-verdict="practice"] { color: var(--ui-error); background: #fcece7; }
 .five-report { padding-block: 5px; }
 .five-report details + details { border-top: 1px solid #e5eaf5; }
 .five-report summary { cursor: pointer; padding: 10px 0; line-height: 28px; }

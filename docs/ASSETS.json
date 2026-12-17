@@ -528,14 +528,14 @@
       "sha256": "9bff16db15933644b8c8481cda66872d14c057c5f49cc298c618b9c4ab414a50"
     },
     {
-      "path": "public/assets/brand/playroom-simple.ico",
-      "bytes": 16048,
-      "sha256": "ffdbb4181b4348094cbd477947ed42a066e5972f67e62e532f3266a4e0a1a705"
+      "path": "public/assets/brand/playroom-wings-v1.ico",
+      "bytes": 187769,
+      "sha256": "5b84cb553ed7de9bfeaeaf29af36f8d9b6c3409e65459cbd3300f32ce3552387"
     },
     {
-      "path": "public/assets/brand/playroom-simple.svg",
-      "bytes": 1242,
-      "sha256": "0f4cbc536112a1568fb8ffe7841d3a0bf67ee0afc8eef83744cf15902c2599d5"
+      "path": "public/assets/brand/playroom-wings-v1.webp",
+      "bytes": 81680,
+      "sha256": "dd206df9fa1eb6bfe648c593ebdead33327b2755d826f38f59a68b6364ddd1ee"
     },
     {
       "path": "public/assets/placeholder.svg",

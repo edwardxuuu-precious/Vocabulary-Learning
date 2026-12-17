@@ -33,8 +33,7 @@
 .extra-memory-picture { aspect-ratio:1; min-width:0; padding:10px; border:3px solid #bacbe3; border-radius:25px; background:#fffdf7; display:grid; place-items:center; box-sizing:border-box; }
 .extra-memory-picture img { width:100%; height:100%; object-fit:contain; }
 .extra-memory-picture.is-empty { background:#e5e9f5; border:3px dashed #9cadd1; color:#7c88b4; font-size:70px; }
-.extra-think-picture { width:180px; height:180px; padding:8px; background:#fffdf7; border:3px solid #b9cce5; border-radius:26px; }
-.extra-think-picture img { width:100%; height:100%; object-fit:contain; }
+
 .extra-sound-options { display:grid; gap:8px; width:min(100%,400px); }
 .extra-sound-row { display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:10px; }
 .extra-sound-row button { min-height:50px; border-radius:16px; background:#e9f2fd; border:2px solid #b9cde4; color:#385a83; font:600 17px system-ui; }

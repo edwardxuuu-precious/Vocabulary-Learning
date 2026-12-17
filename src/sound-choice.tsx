@@ -39,13 +39,31 @@ export function SoundChoice({word,options,busy,playingId,heardIds,audioUnavailab
   useEffect(()=>()=>{generation.current++;lock.current=false;introduced.current=false;callbacks.current.onStop();},[]);
   const choosing=phase==='choose'&&heard&&!busy&&!playingId&&!accepted;
   const status=accepted?practiceOnly?'这步记好啦':'选对啦！':phase==='failed'?'声音没播出来，再试一次':phase==='listening'?playingId?`正在听第 ${options.findIndex(option=>option.id===playingId)+1} 个声音`:`准备听第 ${cursor+1} 个声音`:outcome==='try'?'再想一想，可以重听':'轮到你选了';
-  if(unified)return <>
-    <div className="task-sound-options" role="group" aria-label="声音答案">{options.map((option,i)=>{
-      const playing=playingId===option.id,selected=selectedId===option.id;
-      return <button key={option.id} className={`task-sound-option${playing?' is-playing':''}${selected&&outcome==='try'?' is-retry':''}${selected&&accepted?practiceOnly?' is-chosen':' is-correct':''}`} aria-label={`选声音${i+1}`} disabled={!choosing} onClick={()=>onAnswer(option.id)}><span className="task-sound-number">{i+1}</span><TaskIcon kind="sound"/><strong>声音 {i+1}</strong><small>{accepted?selected?'已选择':'':phase==='choose'?'选这个':playing?'正在听…':i<cursor?'听过了':'等一等'}</small></button>;
-    })}</div>
-    <TaskActionBar status={status} tone={accepted&&!practiceOnly?'success':phase==='failed'||outcome==='try'?'error':'normal'} skip={!accepted?{action:onSkip,disabled:busy}:undefined} secondary={<><button disabled={busy||!!playingId||accepted} onClick={()=>void listen(true)}><TaskIcon kind="sound"/>{phase==='failed'?'重试声音':phase==='listening'&&!playingId?'开始听声音':'再听一遍'}</button>{onHelp&&!accepted&&<button disabled={busy} onClick={onHelp}>帮我一下</button>}</>} primary={accepted?<button disabled={busy} onClick={onNext}>继续<TaskIcon kind="arrow"/></button>:undefined} waiting={phase==='listening'?'先听完声音':'直接点一个声音作答'}/>
-  </>;
+  if(unified){
+    const failed=phase==='failed'&&!accepted;
+    const waiting=phase==='listening'&&!accepted;
+    const retry=outcome==='try'&&!waiting&&!failed;
+    return <>
+      <div className="sound-turn-cue" role="status" data-listening={waiting}>
+        {accepted?practiceOnly?'已选好':'选对了！':failed?'声音没播完':waiting?'先听一听':retry?'换一个试试':'点一个声音'}
+      </div>
+      <div className="task-sound-options" role="group" aria-label="声音答案">{options.map((option,i)=>{
+        const playing=playingId===option.id,selected=selectedId===option.id;
+        return <button key={option.id} className={`task-sound-option${playing?' is-playing':''}${selected&&retry?' is-retry':''}${selected&&accepted?practiceOnly?' is-chosen':' is-correct':''}`}
+          aria-label={`选声音${i+1}`} disabled={!choosing} onClick={()=>onAnswer(option.id)}>
+          <span className="task-sound-symbol"><TaskIcon kind={accepted&&selected&&!practiceOnly?'check':selected&&retry?'retry':'sound'}/></span>
+          <strong>声音 {i+1}</strong>
+          {playing&&<span className="sound-waves" aria-label="播放中"><i/><i/><i/><i/><i/></span>}
+          {!playing&&waiting&&i<cursor&&<small>听过了</small>}
+        </button>;
+      })}</div>
+      <TaskActionBar tone={accepted&&!practiceOnly?'success':failed||retry?'error':'normal'}
+        skip={!accepted?{action:onSkip,disabled:busy}:undefined}
+        secondary={!accepted&&!waiting?<>{!failed&&<button disabled={busy||!!playingId} onClick={()=>void listen(true)}><TaskIcon kind="sound"/>再听一遍</button>}
+          {onHelp&&<button disabled={busy} onClick={onHelp}>帮我一下</button>}</>:undefined}
+        primary={accepted?<button disabled={busy} onClick={onNext}>继续<TaskIcon kind="arrow"/></button>:failed?<button disabled={busy||!!playingId} onClick={()=>void listen(true)}><TaskIcon kind="sound"/>重试声音</button>:undefined}/>
+    </>;
+  }
   return <div className="lesson-match task-sound sound-turn">
     <figure className="sound-turn-picture"><img src={word.imageUrl} alt={word.meaning}/><figcaption>{word.meaning}</figcaption></figure>
     <section className="sound-turn-answer" aria-label="先听声音，再点选答案">

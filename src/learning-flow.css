@@ -57,7 +57,7 @@
 .flow-pause-dialog h2{font-size:28px;line-height:1.4;margin:0}
 .flow-pause-dialog p{font-size:14px;color:#8290a6;line-height:1.8;margin:12px 0 26px}
 .flow-pause-dialog .lesson-next{width:100%;min-height:54px;font-size:19px;border-radius:16px;background:#5868dc;box-shadow:0 4px 0 #4453b8;gap:12px}
-.flow-rest{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:48px;background:transparent;color:#8592a9;font-size:14px;margin-top:16px}
+.flow-rest{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:48px;background:transparent;color:var(--ui-muted);font-size:var(--ui-caption);margin-top:var(--ui-space-4)}
 
 .memory-page{width:min(1060px,100%);margin:0 auto;padding:clamp(44px,6vh,72px) 36px 138px;min-height:100svh;color:#2e466c;box-sizing:border-box}
 

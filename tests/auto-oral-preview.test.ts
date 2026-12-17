@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {applyChildReview, canReviewReading, evaluatePhones, evaluateReading, type Result} from '../scripts/auto-oral-preview/rules.ts';
+import {applyChildReview, canReviewReading, evaluatePhones, evaluateReading, wordsForChildReview, type Result} from '../scripts/auto-oral-preview/rules.ts';
 
 const sounds = (spoken: string, strength = .92) => spoken.split(' ').map(symbol => ({symbol, strength}));
 
-test('child pronunciation review only adds a pass to an uncertain spoken answer', () => {
+test('child pronunciation review can confirm the target without rewriting resolved answers or errors', () => {
   const uncertain: Result = {verdict: 'retry', detail: '词尾待确认', recognizedWord: 'black'};
   const clear = {supported: true, heard: 'blæk'};
   const unclear = {supported: false, heard: 'bæk'};
@@ -23,6 +23,46 @@ test('child pronunciation review only adds a pass to an uncertain spoken answer'
     assert.equal(canReviewReading(result), false);
     assert.equal(applyChildReview(result, clear), result);
   }
+});
+
+test('a different word is confirmed only after lexical and pronunciation evidence agree', () => {
+  const alternative = {word: 'be', openMargin: .47, contrastMargin: 5};
+  const comparison = {openText: 'be', openMargin: null, contrastMargin: null, alternative};
+  const words = wordsForChildReview('am', comparison);
+  assert.deepEqual(words, [{word: 'be'}]);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, openText: 'the'}), []);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, alternative: {...alternative, openMargin: .20}}), words);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, alternative: {...alternative, openMargin: null}}), []);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, alternative: {...alternative, contrastMargin: .50}}), []);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, alternative: undefined}), []);
+
+  const result = {...evaluateReading('am', [sounds('p i'), sounds('B IY')]), wordCandidate: 'be'};
+  assert.equal(result.verdict, 'retry');
+  assert.equal(applyChildReview(result, {supported: false, heard: 'bi'}, words).verdict, 'retry');
+  assert.equal(applyChildReview(result, {supported: false, differentWord: 'bee'}, words).verdict, 'retry');
+  const confirmed = applyChildReview(result, {supported: false, heard: 'bi', differentWord: 'be'}, words);
+  assert.equal(confirmed.verdict, 'practice');
+  assert.equal(confirmed.recognizedWord, 'be');
+  assert.equal(applyChildReview(result, {supported: true, differentWord: 'be'}, words).verdict, 'pass');
+  const failed = {...result, issue: 'recording'} as const;
+  assert.equal(applyChildReview(failed, {supported: false, differentWord: 'be'}, words), failed);
+});
+
+test('a five-word alternative needs exact acoustic confirmation when open recognition suggests something else', () => {
+  const quizAlternative = {word: 'be', margin: 5} as const;
+  const comparison = {openText: 'the', openMargin: null, contrastMargin: null, quizAlternative};
+  const candidates = wordsForChildReview('am', comparison);
+  assert.deepEqual(candidates, [{word: 'be', requireExactPhones: true}]);
+  assert.deepEqual(wordsForChildReview('be', comparison), []);
+  assert.deepEqual(wordsForChildReview('am', {...comparison, quizAlternative: {...quizAlternative, margin: .50}}), []);
+
+  const reading: Result = {verdict: 'retry', detail: '读音待确认', wordCandidate: 'the'};
+  const review = {supported: false, heard: 'bi', differentWord: 'be'};
+  const corrected = applyChildReview(reading, review, candidates);
+  assert.equal(corrected.verdict, 'practice');
+  assert.equal(corrected.recognizedWord, 'be');
+  assert.equal(corrected.wordCandidate, 'the');
+  assert.equal(applyChildReview(reading, review).verdict, 'retry');
 });
 
 test('five-word preview judges clear target sounds and known contrasts', () => {

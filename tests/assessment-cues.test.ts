@@ -92,7 +92,7 @@ test('frozen cues survive backup and cannot replace the target text or forge a s
   const f=fixture();try{
     const round=f.start();assert.equal(round.items.find(i=>i.word.id==='am'&&i.dimension==='zh-en')!.cue?.text,'我是……');
     assert.ok(round.items.filter(i=>i.dimension!=='zh-en').every(i=>!i.cue));assert.ok(validateBackup(f.store.exportBackup()));
-    f.store.restoreBackup(f.store.exportBackup());assert.deepEqual(f.current(),round);
+    f.store.restoreBackup(f.store.exportBackup());assert.deepEqual(f.current(),{...round,oralScoring:{version:1}});
     const item=round.items.find(i=>i.word.id==='am'&&i.dimension==='zh-en')!;
     assert.equal(validAssessmentCue({...item.cue,text:'am'},item.word),false);
     const forged=f.store.exportBackup();forged.data.assessments![0].items.find(i=>i.id===item.id)!.cue!.text='你是……';assert.throws(()=>validateBackup(forged));

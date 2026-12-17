@@ -1,3 +1,5 @@
+import {DetailDialog} from './ui-details';
+import {ActionButton} from './ui-layout';
 import { useEffect, useRef, useState } from 'react';
 import type { SpeechResponse, Word } from '../shared/contracts';
 import { api, errorMessage } from './api';
@@ -25,5 +27,22 @@ export function AudioCheck({words}:{words:Word[]}) {
     }catch(error){if(!controller.signal.aborted)setStatus(errorMessage(error));}
     finally{if(owner.current===controller){owner.current=undefined;setBusy(false);}}
   };
-  return <div className="audio-check"><button className="button secondary compact-button" onClick={()=>{setOpen(true);setStatus('');}}>声音检查</button>{open&&<div className="modal-backdrop"><section className="modal audio-check-dialog" role="dialog" aria-modal="true" aria-labelledby="audio-check-title"><h2 id="audio-check-title">检查首音是否完整</h2><p>使用原蓝牙设备，对比同一份本机发音；再切换扬声器试听。此处不记录学习成绩。</p><label>选择单词<select value={term||available[0]?.term||''} onChange={e=>{stop();setTerm(e.target.value);setStatus('');}}>{available.map(w=><option key={w.id} value={w.term}>{w.term} · {w.meaning}</option>)}</select></label><div className="audio-check-actions"><button disabled={!available.length} onClick={()=>void play(true)}>A · 原始播放</button><button disabled={!available.length} onClick={()=>void play(false)}>B · 新版播放</button>{busy&&<button onClick={stop}>停止</button>}</div><p role="status">{status}</p><small>首次、静置至少 5 秒后、录音结束后各试一次。自动化不能代替实际听感。</small><button className="button primary" onClick={()=>{stop();setOpen(false);}}>检查完成</button></section></div>}</div>;
+  const close=()=>{stop();setOpen(false);};
+  return <div className="audio-check">
+    <ActionButton tone="secondary" onClick={()=>{setOpen(true);setStatus('');}}>声音检查</ActionButton>
+    {open&&<DetailDialog title="检查首音是否完整" className="audio-check-dialog" onClose={close}>
+      <p>先用蓝牙设备听两种播放方式，再换扬声器对比同一个词的开头。</p>
+      <label>选择单词<select value={term||available[0]?.term||''} onChange={e=>{stop();setTerm(e.target.value);setStatus('');}}>
+        {available.map(w=><option key={w.id} value={w.term}>{w.term} · {w.meaning}</option>)}
+      </select></label>
+      {available.length?<div className="audio-check-actions">
+        <ActionButton tone="secondary" disabled={busy} onClick={()=>void play(true)}>A · 原始播放</ActionButton>
+        <ActionButton tone="secondary" disabled={busy} onClick={()=>void play(false)}>B · 新版播放</ActionButton>
+        {busy&&<ActionButton tone="quiet" onClick={stop}>停止</ActionButton>}
+      </div>:<p>请先在词表备课中准备单词和发音。</p>}
+      <p role="status">{status}</p>
+      <p>首次播放、静置 5 秒后和录音结束后各试一次。</p>
+      <ActionButton onClick={close}>检查完成</ActionButton>
+    </DetailDialog>}
+  </div>;
 }

@@ -6,6 +6,7 @@ export function requestEntrySource(request:LearningStartRequest):SessionEntrySou
   return {entry:request.entry,kind:request.mode==='lesson'?'lesson':request.game?'game':request.packId?'book':(request.mode??'recommended')==='recommended'?'recommended':'selected'};
 }
 export const sameLearningEntry=(session:LearningSession,entry:LearningEntry|undefined)=>session.entrySource?.entry===entry;
+export const parkedLearningSession=(session:LearningSession,activeId:string|null|undefined)=>session.keepForResume===true&&session.id!==activeId&&!session.completedAt;
 export const learningEntryLabel=(session:LearningSession)=>!session.entrySource?'以前的综合练习':session.entrySource.entry==='review'?'复习进度':'学习进度';
 export const isEntryRecommendation=(session:LearningSession,entry:LearningEntry)=>session.entrySource?.entry===entry&&session.entrySource.kind==='recommended'
   &&(session.mode??'recommended')==='recommended'&&!session.practiceOnly&&!!session.tasks?.length

@@ -1,1 +1,7 @@
-.audio-check{margin:16px 0}.audio-check-dialog{max-width:560px;display:grid;gap:18px}.audio-check-dialog label{display:grid;gap:8px}.audio-check-dialog select{padding:12px;border:1px solid #ded9ef;border-radius:12px;background:white;color:#293951;font-size:17px}.audio-check-actions{display:flex;flex-wrap:wrap;gap:10px}.audio-check-actions button{border:1px solid #ded9ef;border-radius:14px;background:#f2effc;color:#5e49b9;padding:13px 18px;font-weight:700}.audio-check-dialog [role=status]{min-height:46px;font-size:14px}.audio-check-dialog small{line-height:1.7;color:#62708b}
+.audio-check-dialog .ui-detail-body {display:grid;gap:var(--ui-space-4)}
+.audio-check-dialog .ui-detail-body p {margin:0;color:var(--ui-muted);line-height:1.65}
+.audio-check-dialog .ui-detail-body label {display:grid;gap:var(--ui-space-2);min-width:0;font-weight:600}
+.audio-check-dialog .ui-detail-body select {width:100%;min-width:0}
+.audio-check-dialog .audio-check-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(166px,100%),1fr));gap:var(--ui-space-3)}
+.audio-check-dialog p[role=status]:empty {display:none}
+.audio-check-dialog p[role=status]:not(:empty) {background:var(--ui-surface-soft);padding:var(--ui-space-3);border-radius:var(--ui-field-radius);color:var(--ui-ink)}

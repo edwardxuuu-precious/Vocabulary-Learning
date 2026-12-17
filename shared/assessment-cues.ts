@@ -22,7 +22,7 @@ const sentenceCues:Record<string,{meaning:string;text:string;sentence:string}>={
 export function assessmentCue(word:Pick<GameWord,'term'|'meaning'>,pool:Pick<GameWord,'term'|'meaning'>[]=[],version:AssessmentCue['version']=2):AssessmentCue {
   const term=word.term.trim().toLowerCase(),meaning=bareMeaning(word.meaning);
   const sentence=sentenceCues[term];
-  if(version===2&&sentence&&bareMeaning(sentence.meaning)===meaning)return {version,kind:'context',text:sentence.text,sentence:sentence.sentence,instruction:'用学过的词，补上空白。只说一个词。'};
+  if(version===2&&sentence&&bareMeaning(sentence.meaning)===meaning)return {version,kind:'context',text:sentence.text,sentence:sentence.sentence,instruction:'说空格里的英文词就可以，也可以读完整句。'};
   if(meaning==='是'&&contexts[term])return {version,kind:'context',text:contexts[term],instruction:'说现在的“是”，用哪个英语词？'};
   const competing=new Set(pool.filter(other=>bareMeaning(other.meaning)===meaning).map(other=>other.term.trim().toLowerCase()));
   if(meaning==='是'||competing.size>1)return {version,kind:'needs-context',text:'这题先放一放',instruction:'中文还没说清楚，先请家长补充题目。'};
@@ -31,6 +31,7 @@ export function assessmentCue(word:Pick<GameWord,'term'|'meaning'>,pool:Pick<Gam
 
 /** Active questions can use the authored replacement; saved answers retain their original frozen question until an explicit new recording. */
 export function activeAssessmentCue(item:AssessmentItem,pool:Pick<GameWord,'term'|'meaning'>[]=[]):AssessmentCue {
+  if(item.answerFormat==='sentence-choice'&&item.cue)return item.cue;
   const latest=assessmentCue(item.word,pool);
   return !item.response||item.cue?.kind==='needs-context'&&latest.kind!=='needs-context'?latest:item.cue??latest;
 }
@@ -42,7 +43,11 @@ export function validAssessmentCue(value:unknown,word:GameWord):value is Assessm
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const cue=value as AssessmentCue;
   if(Object.keys(cue).some(key=>!['version','kind','text','instruction','sentence'].includes(key))||![1,2].includes(cue.version)||!['meaning','context','needs-context'].includes(cue.kind)||typeof cue.text!=='string'||!cue.text||cue.text.length>240||cue.instruction!==undefined&&(typeof cue.instruction!=='string'||cue.instruction.length>240)||cue.sentence!==undefined&&(typeof cue.sentence!=='string'||cue.sentence.length>240))return false;
-  if(cue.kind==='context'){const expected=assessmentCue(word,[],cue.version);return expected.kind==='context'&&cue.text===expected.text&&cue.instruction===expected.instruction&&cue.sentence===expected.sentence;}
+  if(cue.kind==='context'){
+    const expected=assessmentCue(word,[],cue.version);
+    const originalInstruction=cue.version===2&&!!cue.sentence&&cue.instruction==='用学过的词，补上空白。只说一个词。';
+    return expected.kind==='context'&&cue.text===expected.text&&(cue.instruction===expected.instruction||originalInstruction)&&cue.sentence===expected.sentence;
+  }
   if(cue.kind==='meaning')return cue.text===word.meaning&&cue.instruction===undefined&&cue.sentence===undefined&&bareMeaning(word.meaning)!=='是';
   return cue.text==='这题先放一放'&&cue.instruction==='中文还没说清楚，先请家长补充题目。'&&cue.sentence===undefined;
 }

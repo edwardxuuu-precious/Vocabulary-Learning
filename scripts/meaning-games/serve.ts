@@ -47,7 +47,7 @@ for(const id of scopeIds){
   }
 }
 const publicDir=join(root,'public');
-function art(name:string,url:string){return snapshot('/content/art/'+name,resolve(publicDir,'.'+url),publicDir,url.endsWith('.svg')?'image/svg+xml':'image/png');}
+function art(name:string,url:string){return snapshot('/content/art/'+name,resolve(publicDir,'.'+url),publicDir,url.endsWith('.webp')?'image/webp':url.endsWith('.svg')?'image/svg+xml':'image/png');}
 const content:PreviewContent={key:sha(JSON.stringify([cards,lines,[...files].map(([url,f])=>[url,f.hash])])),words:cards,lines,art:{home:art('home',visualTheme.homeDesktop),hero:art('hero',visualTheme.characters.optimus.image),other:art('other',visualTheme.characters.megatron.image),icon:art('icon',visualTheme.brandIcon)}};
 writeFileSync(join(run,'content-check.json'),JSON.stringify({skill:'learning-material-check/v1',scopeSessionId:scope.id,words:cards.map(w=>({id:w.id,term:w.term,version:w.version})),wordImages:cards.length,wordAudio:cards.length,sentenceAudio:lines.length,noGeneration:true},null,2));
 await build({configFile:false,root:dirname(fileURLToPath(import.meta.url)),plugins:[react()],logLevel:'warn',build:{outDir:dist,emptyOutDir:false}});

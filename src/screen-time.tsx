@@ -38,5 +38,28 @@ export function ScreenRest({remaining,error,onRetry,onUnlock}:{remaining:number;
   const dialog=useRef<HTMLDialogElement>(null),[parent,setParent]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
   useEffect(()=>{dialog.current?.showModal();if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});return()=>dialog.current?.close();},[]);
   const seconds=Math.ceil(remaining/1000),time=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
-  return <dialog ref={dialog} className="screen-rest-dialog" aria-labelledby="screen-rest-title" onCancel={event=>event.preventDefault()}><div className="screen-rest-card"><span className="screen-rest-symbol" aria-hidden="true">☁</span><h1 id="screen-rest-title">{error?'计时服务暂时没接上':remaining?'眼睛休息一下吧':'正在确认休息时间'}</h1><p>{remaining?'已经连续用屏 15 分钟，离开屏幕活动一下。':'学习已暂停，接上计时服务后继续。'}</p>{remaining>0&&<><strong className="screen-rest-countdown" role="timer" aria-label={`休息剩余${Math.floor(seconds/60)}分${seconds%60}秒`}>{time}</strong><p>休息满 5 分钟自动解锁，不用一直看着倒计时。</p></>}<small>原来的题目和已保存进度都在；休息不记答错。</small>{(error||message)&&<p role="alert">{message||error}</p>}{error&&<button onClick={onRetry}>重试连接</button>}<button className="screen-rest-parent" disabled={busy} onClick={()=>setParent(true)}>请家长提前解锁</button>{parent&&<ParentGate confirmLabel="解锁并继续" onClose={()=>setParent(false)} onUnlock={grant=>{setBusy(true);void onUnlock(grant).catch(e=>setMessage(errorMessage(e))).finally(()=>{setBusy(false);setParent(false);});}}/>}</div></dialog>;
+  return <dialog ref={dialog} className="screen-rest-dialog" aria-labelledby="screen-rest-title" onCancel={event=>event.preventDefault()}>
+    <div className="screen-rest-card">
+      <header>
+        <svg width="72" height="44" viewBox="0 0 72 44" aria-hidden="true" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round">
+          <path d="M4 34h64M16 41h40M19 34a17 17 0 0 1 34 0M36 4v6M15 12l5 5M57 12l-5 5M7 25l5 2M65 25l-5 2"/>
+        </svg>
+        <h1 id="screen-rest-title">{error?'计时服务暂时没接上':remaining?'眼睛休息一下吧':'正在确认休息时间'}</h1>
+      </header>
+      <div className="screen-rest-body">
+        {remaining>0&&<>
+          <p>放下屏幕，看看远处。</p>
+          <strong className="screen-rest-countdown" role="timer" aria-label={`休息剩余${Math.floor(seconds/60)}分${seconds%60}秒`}>{time}</strong>
+          <p>连续用屏 15 分钟，休息 5 分钟后自动解锁。</p>
+        </>}
+        {(error||message)&&<p role="alert">{message||error}</p>}
+        {error&&<button onClick={onRetry}>重试连接</button>}
+        <button className="screen-rest-parent" disabled={busy} onClick={()=>setParent(true)}>请家长提前解锁</button>
+      </div>
+    </div>
+    {parent&&<ParentGate confirmLabel="解锁并继续" onClose={()=>setParent(false)} onUnlock={grant=>{
+      setBusy(true);
+      void onUnlock(grant).catch(e=>setMessage(errorMessage(e))).finally(()=>{setBusy(false);setParent(false);});
+    }}/>}
+  </dialog>;
 }

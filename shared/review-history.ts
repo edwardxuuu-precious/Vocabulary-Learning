@@ -1,3 +1,4 @@
+import {learningDay as formatLearningDay} from './learning-day.ts';
 import type { AssessmentData, LearningAttempt, LearningSession, LearningStep, Word } from './contracts.ts';
 import { currentWordAttempt } from './learning-evidence.ts';
 
@@ -10,7 +11,7 @@ export const reviewGoal = (step: LearningStep): ReviewGoal | undefined =>
   step === 'recall' || step === 'practice-zh-en' ? 'recall' : step === 'read' || step === 'practice-read' ? 'read'
     : step === 'recognize' || step === 'practice-look' ? 'recognize' : step === 'listen' || step === 'sound' ? 'listen'
       : step === 'practice-en-zh' ? 'en-zh' : step === 'spell' ? 'spell' : undefined;
-export const reviewDay = (date: Date) => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+export const reviewDay = formatLearningDay;
 export const nextReviewDay = (at: string) => Date.parse(reviewDay(new Date(at)) + 'T00:00:00+08:00') + 86_400_000;
 export const isRoutineReview = (session: LearningSession) => !session.practiceOnly && (session.mode ?? 'recommended') === 'recommended'
   && (!session.entrySource || session.entrySource.kind === 'recommended'&&(session.entrySource.entry === 'review'

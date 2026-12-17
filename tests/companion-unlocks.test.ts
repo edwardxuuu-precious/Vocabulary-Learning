@@ -9,6 +9,7 @@ import { createServer } from 'vite';
 import { companionCharacters, companionFor, companionIds, originalCompanionIds } from '../shared/companions.ts';
 import { companionVideos } from '../shared/companion-videos.ts';
 import { companionAnimationRemaining, companionUnlockSummary, earnedCompanionCredits, recordCompanionRewards, starterCompanions, unlockableCompanions, validCompanionRewards, mergeCompanionRewards, type CompanionRewardLedger } from '../shared/companion-unlocks.ts';
+import {saveRoundAchievement} from '../shared/round-achievement.ts';
 import { assessmentDimensions } from '../shared/assessment.ts';
 import type { AssessmentResult, AssessmentSession, Word } from '../shared/contracts.ts';
 import { Store, validateBackup } from '../server/store.ts';
@@ -41,6 +42,23 @@ function assess(data: Data, wordId = data.words[0].id, time = firstDay, result: 
   return session;
 }
 const summary = (data: Data) => companionUnlockSummary(earnedCompanionCredits(data, now));
+test('all combinations of the four independent results earn exactly one word only when all four pass', () => {
+  const outcomes: AssessmentResult[] = ['correct', 'incorrect', 'hinted', 'unconfirmed', 'skipped', 'unavailable'];
+  for (let code = 0; code < outcomes.length ** assessmentDimensions.length; code++) {
+    const data = fixture(), word = data.words[0];
+    assess(data);
+    let digits = code;
+    for (const item of data.assessments![0].items) {
+      const result = outcomes[digits % outcomes.length];
+      digits = Math.floor(digits / outcomes.length);
+      item.result = result;
+      data.assessmentAttempts!.find(attempt => attempt.itemId === item.id)!.result = result;
+    }
+    // Repeated delivery and a different row order must give the same permanent credit.
+    data.assessmentAttempts = [...data.assessmentAttempts!, ...data.assessmentAttempts!.toReversed()];
+    assert.deepEqual(earnedCompanionCredits(data, now).learned.map(row => row.term), code === 0 ? [word.term] : [], 'outcome vector ' + code);
+  }
+});
 function dispose(dir: string) {
   assert.ok(resolve(dir).startsWith(resolve(tmpdir()) + sep));
   assert.ok(dir.includes('companion-'));
@@ -306,16 +324,37 @@ test('React catalogue pages show 100/50/50 totals while shared mascots expose on
     assert.ok(unlockedMascot.includes(companionCharacters.bumblebee.image));
     for (const id of companionIds) {
       const link = companionVideos[id], url = new URL(link.url), player = new URL(link.embedUrl);
-      assert.equal(url.protocol, 'https:'); assert.equal(url.hostname, 'www.bilibili.com'); assert.equal(url.pathname, '/video/BV1RW411E73m/');
-      assert.equal(url.searchParams.get('p'), String(link.episodeNumber)); assert.ok(link.episodeNumber >= 1 && link.episodeNumber <= 98);
-      assert.equal(player.protocol, 'https:'); assert.equal(player.hostname, 'player.bilibili.com'); assert.equal(player.pathname, '/player.html');
-      assert.equal(player.searchParams.get('bvid'), 'BV1RW411E73m'); assert.equal(player.searchParams.get('cid'), String(link.cid));
-      assert.equal(player.searchParams.get('p'), String(link.episodeNumber)); assert.equal(player.searchParams.get('autoplay'), '0'); assert.equal(player.searchParams.get('danmaku'), '0');
-      assert.equal(link.language, '普通话'); assert.equal(link.platform, '哔哩哔哩'); assert.equal(link.publisher, '深渊的幽灵');
+      assert.equal(url.protocol,'https:');assert.equal(url.hostname,'www.bilibili.com');
+      assert.equal(player.origin,'https://player.bilibili.com');assert.equal(player.pathname,'/player.html');
+      assert.equal(player.searchParams.get('cid'),String(link.cid));
+      assert.equal(player.searchParams.get('autoplay'),'0');assert.equal(player.searchParams.get('danmaku'),'0');
+      assert.equal(link.language,'普通话');assert.equal(link.platform,'哔哩哔哩');
+      if(id==='optimus'||id==='bumblebee'){
+        const episode=id==='optimus'?'1922163':'1922164';
+        assert.equal(url.pathname,'/bangumi/play/ep'+episode);
+        assert.equal(player.searchParams.get('episodeId'),episode);
+        assert.equal(link.publisher,'哔哩哔哩番剧');
+      }else{
+        assert.equal(url.pathname,'/video/BV1RW411E73m/');
+        assert.equal(url.searchParams.get('p'),String(link.episodeNumber));
+        assert.equal(player.searchParams.get('p'),String(link.episodeNumber));
+        assert.equal(player.searchParams.get('bvid'),'BV1RW411E73m');assert.equal(link.publisher,'深渊的幽灵');
+      }
     }
-    assert.equal(new Set(companionIds.map(id => companionVideos[id].url)).size, 33);
+    assert.equal(new Set(companionIds.map(id => companionVideos[id].url)).size,35);
     assert.equal(companionVideos.scorponok.episodeNumber, 98); assert.equal(companionVideos.sixshot.episodeNumber, 96);
-    const { CompanionAnimation } = await vite.ssrLoadModule('/src/companion-animation.tsx');
+    const { CompanionAnimation, BoundedEpisode } = await vite.ssrLoadModule('/src/companion-animation.tsx');
+    for (const id of companionIds) {
+      const entry=companionVideos[id];
+      const supplied={...entry,embedUrl:'https://untrusted.example/',url:'https://untrusted.example/'};
+      const rendered=renderToStaticMarkup(createElement(BoundedEpisode,{name:id,video:supplied}));
+      assert.match(rendered,/src="https:\/\/player\.bilibili\.com\/player.html/);
+      assert.match(rendered,/sandbox="allow-scripts allow-same-origin"/);
+      assert.match(rendered,/inert=""/);
+      assert.doesNotMatch(rendered,/untrusted|<a\s|allow-popups|allow-top-navigation|allow-downloads/);
+      const unknown=renderToStaticMarkup(createElement(BoundedEpisode,{name:id,video:{...supplied,cid:-1}}));
+      assert.doesNotMatch(unknown,/<iframe/);
+    }
     const preview = renderToStaticMarkup(createElement(CompanionAnimation, { name: '擎天柱', video: companionVideos.optimus, unlocked: true }));
     assert.match(preview, /看中文动画/); assert.match(preview, /aria-expanded="false"/); assert.match(preview, /普通话/);
     assert.ok(!preview.includes('<iframe')); assert.ok(!preview.includes('player.bilibili.com')); assert.ok(!preview.includes('youtube.com'));
@@ -339,4 +378,25 @@ test('React catalogue pages show 100/50/50 totals while shared mascots expose on
     }
     for (let at = 0; at < 20; at++) assert.ok(starterCompanions.includes(companionFor('test', at, starterCompanions)));
   } finally { await vite.close(); }
+});
+
+test('the round receipt binds only newly earned words and each crossed reward to this submission, including repeats',()=>{
+  for(const oldCount of [9,19])for(const granted of [false,true]){
+    const data=fixture(oldCount+1);
+    for(const word of data.words.slice(0,oldCount))assess(data,word.id);
+    data.companionRewards={...earnedCompanionCredits(data,now),...(granted?{parentGrantedOptimusAnimation:true as const}:{})};
+    const session=assess(data,data.words.at(-1)!.id);
+    session.oralScoring={version:1};session.submittedAt=firstDay;
+    saveRoundAchievement(data,session,now);
+    assert.deepEqual(session.achievement?.wordIds,[data.words.at(-1)!.id]);
+    assert.equal(session.achievement?.characters.length,oldCount===9?1:0);
+    const alreadyGranted=granted&&starterCompanions[oldCount===9?0:1]==='optimus';
+    assert.equal(session.achievement?.animations.length,(oldCount===19?2:1)-Number(alreadyGranted));
+    if(granted)assert.ok(!session.achievement?.animations.includes('optimus'));
+    const receipt=structuredClone(session.achievement);
+    saveRoundAchievement(data,session,now);
+    assert.deepEqual(session.achievement,receipt);
+    const later=assess(data,data.words.at(-1)!.id);later.submittedAt=firstDay;later.oralScoring={version:1};
+    saveRoundAchievement(data,later,now);assert.equal(later.achievement,undefined);
+  }
 });

@@ -1,7 +1,8 @@
+import {copyQaClient} from './preview-assets.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -18,8 +19,7 @@ const dist = realpathSync(resolve(root,arg));
 assert.ok(inside(root,dist)); assert.ok(existsSync(join(dist,'index.html')));
 const fixtureRoot = join(root,'artifacts','parent-import-qa-'+randomUUID()),dataDir=join(fixtureRoot,'data');
 await mkdir(join(dataDir,'speech','fixture'),{recursive:true});
-await cp(join(root,'public'),join(fixtureRoot,'public'),{recursive:true});
-await cp(dist,join(fixtureRoot,'dist'),{recursive:true});
+const clientDir=await copyQaClient(root,dist,fixtureRoot);
 for(const name of Object.keys(process.env))if(/(?:API_KEY|SPEECH_KEY|ACCESS_TOKEN|AUTH_TOKEN|CLIENT_SECRET)$/i.test(name))delete process.env[name];
 const realLoad = process.loadEnvFile; process.loadEnvFile=()=>{};
 const {createApp}=await import('../server/index.ts'); process.loadEnvFile=realLoad;
@@ -33,7 +33,7 @@ for(const item of manifest){const source=realpathSync(item.file); assert.ok(insi
 if(missingAudio){assert.ok(audio.has(missingAudio),'只能模拟已有单词缺音');audio.delete(missingAudio);}
 const tts:ServiceStatus={configured:false,available:false,provider:'elevenlabs',status:'cache_only',detail:'隔离验收只使用既有MP3，缺缓存即停止。'};
 const unavailable:ServiceStatus={configured:false,available:false,status:'qa_disabled',detail:'隔离验收不上云。'};
-const app=createApp({rootDir:fixtureRoot,dataDir,chatEnabled:false,
+const app=createApp({rootDir:root,clientDir,dataDir,chatEnabled:false,
   dialogue:{status:async()=>unavailable,turn:async()=>deny('chat'),cancel(){},reset:async()=>{},close:async()=>{}},
   integrations:{probeIntegrations:async()=>({speech:tts,tts,stt:unavailable,codex:unavailable}),ttsStatus:()=>tts,
     getCachedSpeech:async input=>input.locale==='en-US'&&input.tone==='clear'&&input.rate===undefined?audio.get(input.text):undefined,

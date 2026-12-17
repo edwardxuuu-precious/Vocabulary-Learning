@@ -1,4 +1,5 @@
-import { BackButton, PageHeading } from './ui-layout';
+import {childMasterySummary} from '../shared/assessment';
+import { BackButton, PageHeading, SectionTabs, ProgressTrack } from './ui-layout';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { companionBiographies, companionCharacters, companionIds, type CompanionCharacter } from '../shared/companions';
@@ -62,19 +63,38 @@ export function CompanionLibrary({ onBack, progress = companionUnlockSummary() }
   return <>
     <main className="companion-library page-enter" inert={selected !== null}>
       <nav className="companion-library-nav" aria-label="图鉴导航"><BackButton onClick={onBack} label="回到单词游乐园首页">回首页</BackButton></nav>
-      <PageHeading title="伙伴图鉴" description={`已解锁 ${progress.unlockedIds.length} / ${companionIds.length} 位伙伴 · 动画 ${animationIds.length} / ${companionIds.length}`}/>
-      <section className="companion-unlock-progress" aria-label="伙伴解锁进度">
-        <div className="companion-unlock-heading"><CompanionLock/><div><h2>{progress.allUnlocked ? '人物和动画都解锁啦！' : next?.kind === 'animation' ? `解锁${nextName}的动画` : '认识下一位伙伴'}</h2><p>{progress.allUnlocked ? '所有伙伴的图片、故事和动画都可以看了。' : progress.newWords < 20 ? '每新学会10个词，解锁一段领袖动画。' : '新学会10词开人物，再学10词开它的动画，然后认识下一位。'}</p></div></div>
-        {!progress.allUnlocked && next && <div className="companion-credit-track companion-cycle-track"><div><strong>{next.kind === 'character' ? `${nextName}的图片和故事` : `${nextName}的动画`}</strong><span>{next.progress} / {next.progress + next.remaining} 词</span></div><progress max={next.progress + next.remaining} value={next.progress} aria-label={next.kind === 'character' ? '人物解锁进度' : '动画解锁进度'}/><small>累计新学会 {progress.newWords} 词 · 再学会 {next.remaining} 词{next.kind === 'character' ? '认识这位新伙伴' : '看它的动画'}</small></div>}
-        <details className="companion-credit-rules"><summary>怎样算进度</summary><p>只累计新学会的不同英文。擎天柱、威震天的图片和故事默认可看，动画分别在累计10词、20词时解锁。同时，10词解锁大黄蜂的图片和故事，20词解锁它的动画，30词、40词再解锁下一位的图文和动画，随后循环。新词仍以四项正式测试均独立通过为准，口头回答由家长核验；同词跨书只计一次，复习不推进这个循环，已经学会词数获得的奖励永久保留。</p></details>
+      <PageHeading art="library" title="伙伴图鉴" description={`已解锁 ${progress.unlockedIds.length} / ${companionIds.length} 位伙伴 · 动画 ${animationIds.length} / ${companionIds.length}`}/>
+      <section className="library-goal" aria-label="伙伴解锁进度">
+        <div className="library-reward">
+          <div className="library-target">{!progress.allUnlocked&&<CompanionLock/>}<h2>{progress.allUnlocked ? '人物和动画都解锁啦！' :
+            next?.kind === 'animation' ? `解锁${nextName}的动画` : `解锁${nextName}的图片和故事`}</h2></div>
+          {!progress.allUnlocked && next && <>
+            <div className="library-progress-label"><span>再学会 <strong>{next.remaining}</strong> 个新词</span>
+              <span>{next.progress} / {next.progress + next.remaining} 词</span></div>
+            <ProgressTrack name={next.kind === 'character' ? '人物解锁进度' : '动画解锁进度'} completed={next.progress} total={next.progress+next.remaining}/>
+          </>}
+        </div>
+        <details className="library-rules ui-fold"><summary>怎样算进度</summary>
+          <section className="library-milestones" aria-label="解锁条件">
+            <h3>累计新学会 <strong>{progress.newWords}</strong> 词</h3>
+            <p>{childMasterySummary}相同英文只记一次，复习和补句不加词数。</p>
+            <dl>
+              <div><dt>起步</dt><dd>擎天柱、威震天的图片和故事</dd></div>
+              <div><dt>10 词</dt><dd>擎天柱的动画<br/>大黄蜂的图片和故事</dd></div>
+              <div><dt>20 词</dt><dd>威震天和大黄蜂的动画</dd></div>
+              <div><dt>此后</dt><dd>每学会 10 个新词，交替解锁新伙伴和动画</dd></div>
+            </dl>
+            <p>解锁的奖励会一直保留。</p>
+          </section>
+        </details>
       </section>
-      <div className="companion-filters" role="group" aria-label="伙伴阵营">{filters.map(item => <button key={item.id} aria-pressed={faction === item.id} onClick={() => { setFaction(item.id); setPage(0); }}>{item.label}<span>{companionIds.filter(id => item.id === 'all' || companionCharacters[id].faction === item.id).length}</span></button>)}</div>
+      <SectionTabs className="library-tabs" label="伙伴阵营">{filters.map(item => <button key={item.id} aria-pressed={faction === item.id} onClick={() => { setFaction(item.id); setPage(0); }}>{item.label}<span>{companionIds.filter(id => item.id === 'all' || companionCharacters[id].faction === item.id).length}</span></button>)}</SectionTabs>
       <div className="companion-grid" aria-label={filters.find(item => item.id === faction)!.label + '伙伴'}>{pageIds.map((id, index) => {
         const entry = companionCharacters[id];
         const unlocked = progress.unlockedIds.includes(id);
         return <button className={'companion-card faction-' + entry.faction + (unlocked ? '' : ' companion-card-locked')} key={id} aria-label={unlocked ? '认识' + entry.name : '神秘伙伴，待解锁'} aria-disabled={!unlocked} aria-haspopup={unlocked ? 'dialog' : undefined} onClick={event => { if (!unlocked) return; opener.current = event.currentTarget; setSelected(id); }}>
-          <span className="companion-card-art"><img src={entry.image} alt="" loading={index < 5 ? 'eager' : 'lazy'} decoding="async" draggable={false} /></span>
-          <span className="companion-card-name"><strong>{unlocked ? entry.name : '待解锁'}</strong>{unlocked ? <CompanionArrow /> : <CompanionLock />}</span>
+          <span className="companion-card-art"><img src={entry.image} alt="" loading={index < 5 ? 'eager' : 'lazy'} decoding="async" draggable={false} />{!unlocked&&<CompanionLock/>}</span>
+          <span className="companion-card-name"><strong>{unlocked ? entry.name : '待解锁'}</strong>{unlocked && <CompanionArrow />}</span>
           {unlocked && <small className="companion-animation-badge">{animationIds.includes(id) ? '动画已解锁' : '动画待解锁'}</small>}
         </button>;
       })}</div>
@@ -82,7 +102,7 @@ export function CompanionLibrary({ onBack, progress = companionUnlockSummary() }
     </main>
     {character && createPortal(<div className="companion-backdrop" onClick={event => { if (event.target === event.currentTarget) setSelected(null); }}><section className={'companion-portrait faction-' + character.faction} role="dialog" aria-modal="true" aria-labelledby="companion-name" aria-describedby="companion-introduction" onKeyDown={event => {
       if (event.key !== 'Tab') return;
-      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, a[href], summary, iframe, [tabindex="0"]')).filter(item => !item.matches(':disabled'));
+      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, select, summary, [tabindex="0"]')).filter(item => !item.matches(':disabled') && !item.closest('[inert]'));
       const first = items[0], last = items.at(-1);
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -95,9 +115,9 @@ export function CompanionLibrary({ onBack, progress = companionUnlockSummary() }
           <h2 id="companion-name">{character.name}</h2>
           <p className="companion-english-name">{character.englishName}</p>
           <p className="companion-introduction" id="companion-introduction">{biography.slice(0, introductionEnd)}</p>
-          <details className="companion-more"><summary>它的故事</summary><p className="companion-biography" id="companion-biography">{biography.slice(introductionEnd)}</p></details>
+          <details className="companion-more"><summary>它的故事</summary><div className="companion-biography" id="companion-biography">{biography.slice(introductionEnd).split(/(?<=[。！？])/).filter(Boolean).map((sentence,index)=><p key={index}>{sentence}</p>)}</div></details>
         </div>
-        {video && <CompanionAnimation key={accessible} name={character.name} video={video} unlocked={animationIds.includes(accessible!)} remaining={companionAnimationRemaining(progress, accessible!)}/>}
+        {video && <CompanionAnimation key={accessible+':'+video.cid} id={accessible!} name={character.name} video={video} unlocked={animationIds.includes(accessible!)} remaining={companionAnimationRemaining(progress, accessible!)}/>}
       </div>
       <nav className="companion-portrait-nav" aria-label="切换伙伴"><button aria-label="上一位伙伴" disabled={availableIds.length < 2} onClick={() => move(-1)}><CompanionArrow direction="left" />上一位</button><span aria-live="polite" aria-atomic="true">{availableIds.indexOf(selected!) + 1} / {availableIds.length}</span><button aria-label="下一位伙伴" disabled={availableIds.length < 2} onClick={() => move(1)}>下一位<CompanionArrow /></button></nav>
     </section></div>, document.body)}

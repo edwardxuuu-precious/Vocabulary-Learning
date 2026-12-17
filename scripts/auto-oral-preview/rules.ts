@@ -7,25 +7,31 @@ export interface Result {
   verdict: Verdict;
   detail: string;
   hint?: string;
-  recognizedWord?: Term;
+  recognizedWord?: string;
   issue?: 'recording' | 'analysis';
   heard?: string;
   wordCandidate?: string;
   elapsedMs?: number;
   childReview?: ChildReview;
 }
-export interface ChildReview { supported: boolean; heard?: string }
+export interface ChildReview { supported: boolean; heard?: string; differentWord?: string }
 
 export function canReviewReading(result: Result) {
   return !result.issue && (result.verdict === 'retry' || result.verdict === 'pending');
 }
 
-export function applyChildReview(result: Result, childReview: ChildReview): Result {
+export function applyChildReview(result: Result, childReview: ChildReview, alternatives: readonly ReviewWord[] = []): Result {
   if (!canReviewReading(result)) return result;
-  return childReview.supported
-    ? {verdict: 'pass', detail: '关键音听清了。', childReview,
-      ...(result.wordCandidate ? {wordCandidate: result.wordCandidate} : {})}
-    : {...result, childReview};
+  if (childReview.supported) {
+    return {verdict: 'pass', detail: '关键音听清了。', childReview,
+      ...(result.wordCandidate ? {wordCandidate: result.wordCandidate} : {})};
+  }
+  const confirmed = alternatives.find(candidate => candidate.word === childReview.differentWord);
+  if (confirmed) {
+    return {...result, verdict: 'practice', recognizedWord: confirmed.word, childReview, hint: undefined,
+      detail: confirmed.requireExactPhones ? '五词对照和发音复核都指向另一个词。' : '整词识别和发音复核都指向另一个词。'};
+  }
+  return {...result, childReview};
 }
 
 export interface Phone { symbol: string; strength: number; durationMs?: number }
@@ -34,12 +40,14 @@ interface ComparisonMargins { openMargin: number | null; contrastMargin: number 
 export interface WordComparison extends ComparisonMargins {
   openText?: string;
   alternative?: ComparisonMargins & {word: string};
+  quizAlternative?: {word: Term; margin: number | null};
 }
+export interface ReviewWord {word: string; requireExactPhones?: boolean; transcribedRival?: boolean}
 
 export const verdictName: Record<Verdict, string> = {
   pass: '读对了',
-  practice: '需要练习',
-  retry: '这次没听清',
+  practice: '读错了',
+  retry: '读音还需确认',
   pending: '待复测',
   skipped: '已跳过',
 };
@@ -85,9 +93,24 @@ function normalizePhones(term: Term, phones: Phone[]) {
 
 const sequence = (phones: Phone[]) => phones.map(phone => phone.symbol).join(' ');
 const reliable = (phones: Phone[], cutoff: number) => phones.length > 0 && phones.every(phone => phone.strength >= cutoff);
+const wordContrastMargin = .75;
 
 function supportedByWords(comparison?: ComparisonMargins) {
-  return (comparison?.openMargin ?? 0) >= .35 && (comparison?.contrastMargin ?? 0) >= .75;
+  return (comparison?.openMargin ?? 0) >= .35 && (comparison?.contrastMargin ?? 0) >= wordContrastMargin;
+}
+
+export function wordsForChildReview(term: Term, comparison: WordComparison): ReviewWord[] {
+  const words: ReviewWord[] = [];
+  const quiz = comparison.quizAlternative;
+  if (quiz && quiz.word !== term && terms.includes(quiz.word) && (quiz.margin ?? 0) >= wordContrastMargin) {
+    words.push({word: quiz.word, requireExactPhones: true});
+  }
+  const candidate = comparison.alternative;
+  if (candidate && candidate.word !== term && candidate.word === comparison.openText && /^[a-z]{1,32}$/.test(candidate.word)
+    && (candidate.openMargin ?? -1) >= 0 && (candidate.contrastMargin ?? 0) >= wordContrastMargin) {
+    words.push({word: candidate.word});
+  }
+  return words;
 }
 
 function evaluateSequence(term: Term, sounds: Phone[]): Result {
@@ -147,7 +170,8 @@ function evaluateBlack(primary: Phone[], english: Phone[], comparison?: WordComp
     return {verdict: 'retry', detail: '两个模型在词尾的 /t/ 和 /k/ 之间有分歧。请再读一次。'};
   }
   if (first.ending.symbol === 't') {
-    return {verdict: 'practice', heard, detail: '两个模型都把词尾听成了 /t/。试着用 /k/ 收尾。'};
+    return {verdict: 'practice', heard, detail: '两个模型都把词尾听成了 /t/。试着用 /k/ 收尾。',
+      hint: '试着用 /k/ 收尾。'};
   }
   if (!first.transition && !second.transition) return;
   // The frame classifier estimates the cue duration. The length of a CTC spike does not.
@@ -160,7 +184,8 @@ function evaluateBlack(primary: Phone[], english: Phone[], comparison?: WordComp
     return {verdict: 'pass', heard, detail: '整词对照确认了 black，也听到了 /bl/、元音和 /k/。',
       hint: '开头把 /b/ 和 /l/ 连起来会更清楚。'};
   }
-  return {verdict: 'retry', heard, detail: '词尾 /k/ 已听清，开头的过渡音还需确认。试着把 /b/ 和 /l/ 连起来读。'};
+  return {verdict: 'retry', heard, detail: '词尾 /k/ 已听清，开头的过渡音还需确认。试着把 /b/ 和 /l/ 连起来读。',
+    hint: '试着把 /b/ 和 /l/ 连起来读。'};
 }
 
 function confirmedBlack(primary: Phone[], review: BlackReview | undefined) {
@@ -200,9 +225,11 @@ export function evaluateReading(term: Term, predictions: Phone[][], blackReview?
   }
   if (first.verdict === 'pass') return first;
   if (second.verdict === 'pass') return second;
-  if (first.verdict === 'practice' && second.verdict === 'practice'
-      && heardContrast(term, first.heard ?? '') === heardContrast(term, second.heard ?? '')) {
-    return {...first, detail: '两种模型都识别到了同一个读音差异。'};
+  if (first.verdict === 'practice' && second.verdict === 'practice') {
+    const recognizedWord = heardContrast(term, first.heard ?? '');
+    if (recognizedWord && recognizedWord === heardContrast(term, second.heard ?? '')) {
+      return {...first, recognizedWord, detail: '两种模型都识别到了同一个读音差异。'};
+    }
   }
   const compatible = term === 'am' ? [...acceptedPhones.am, 'ɛ m', 'e m'] : acceptedPhones[term];
   if (supportedByWords(comparison) && [primarySounds, englishSounds].every(

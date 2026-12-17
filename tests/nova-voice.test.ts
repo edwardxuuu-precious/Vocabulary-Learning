@@ -7,8 +7,10 @@ import test from 'node:test';
 import { createApp } from '../server/index.ts';
 import { speechStatus, ttsStatus } from '../server/integrations/speech-router.ts';
 import { createPackAudioManager } from '../server/pack-audio.ts';
+import { getNovaCache } from '../server/integrations/nova.ts';
 import { Store } from '../server/store.ts';
 import { SpeechPlaybackController } from '../src/speech-controller.ts';
+import { learningWordAudio } from '../src/word-introduction.ts';
 
 async function workspace() {
   const root = await realpath(tmpdir());
@@ -33,6 +35,10 @@ test('Nova is the archive’s English cache, keeps Chinese routing, and never pr
   let syntheses = 0;
   const service = ttsStatus({ locale: 'en-US', dataDir });
   assert.equal(service.provider, 'nova');
+  const teaching=learningWordAudio('came');
+  assert.equal(ttsStatus({...teaching,dataDir}).provider,'elevenlabs');
+  assert.equal(teaching.cacheOnly,true);
+  assert.equal(teaching.allowLocalFallback,false);
   assert.notEqual(ttsStatus({ locale: 'zh-CN', dataDir }).provider, 'nova');
   const app = createApp({ dataDir, chatEnabled: false, integrations: {
     probeIntegrations: async () => ({ tts: service, speech: speechStatus(dataDir), codex: { ...service, provider: 'codex' } }),
@@ -60,6 +66,23 @@ test('Nova is the archive’s English cache, keeps Chinese routing, and never pr
     assert.equal(syntheses, 0);
     assert.deepEqual(app.store.read(), before);
   } finally { await app.close(); await folder.clean(); }
+});
+
+test('corrected standalone audio gets a fresh playback URL and an old archive can still play its prepared clip', async () => {
+  const {dataDir,clean} = await workspace();
+  try {
+    const cache = join(dataDir,'speech','nova-v1');
+    await mkdir(cache,{recursive:true});
+    const mp3 = Buffer.concat([Buffer.from('ID3'),Buffer.alloc(1500)]);
+    const pathFor = (key:string) => join(cache,createHash('sha256').update(key).digest('hex')+'.mp3');
+    const word = {text:'and',locale:'en-US' as const,dataDir};
+    const original=pathFor('and'), revised=pathFor('and\nænd\nword-v1');
+    await writeFile(original,mp3);
+    assert.equal(await getNovaCache(word),original);
+    await writeFile(revised,mp3);
+    assert.equal(await getNovaCache(word),revised);
+    assert.equal(await getNovaCache({...word,text:'You and I.'}),undefined);
+  } finally { await clean(); }
 });
 
 test('parent preparation includes approved usage sentences for Nova and never reserves a cloud charge', async () => {

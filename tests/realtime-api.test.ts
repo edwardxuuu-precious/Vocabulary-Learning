@@ -1,3 +1,4 @@
+import {visualTheme} from '../shared/visual-theme.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -191,6 +192,7 @@ test('isolated voice → interest proposal → explicit confirmation → enabled
     assert.deepEqual(app.store.read().profile.interests,[]);assert.equal(app.store.read().profile.onboardingCompleted,false);
     await json('/api/profile','POST',{interests:[proposed.interest],onboardingCompleted:true});assert.deepEqual(app.store.read().profile.interests,[utterance]);assert.equal(app.store.read().profile.onboardingCompleted,true);
     await json('/api/packs/starter','PATCH',{enabled:false});assert.deepEqual((await json('/api/session/start','POST')).data.wordIds,[]);
+    app.store.mutate(data=>{data.words.find(word=>word.id==='starter-apple')!.imageTheme=visualTheme.wordArtId;});
     const imported=await json('/api/packs','POST',{title:'隔离测试词包',rows:[{term:'apple',meaning:'苹果'}]});const pack=imported.data.packs.find((item:{id:string})=>item.id!=='starter');
     assert.equal(pack.enabled,false);assert.deepEqual((await json('/api/session/start','POST')).data.wordIds,[]);
     await json(`/api/packs/${pack.id}`,'PATCH',{enabled:true});const session=(await json('/api/session/start','POST')).data;assert.equal(session.wordIds.length,1);

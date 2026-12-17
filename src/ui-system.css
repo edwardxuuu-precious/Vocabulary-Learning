@@ -57,7 +57,7 @@
   gap: var(--ui-space-4);
 }
 
-.app :is(.hub-heading, .growth-heading, .companion-library-header, .parent-space-heading, .quest-lobby-heading, .quest-scope-summary, .assessment-card, .reward-main-card, .quest-review-card, .quest-finish) h1 {
+.app :is(.hub-heading, .growth-heading, .companion-library-header, .parent-space-heading, .quest-lobby-heading, .quest-scope-summary, .assessment-card, .reward-main-card, .quest-review-card) h1 {
   font-size: var(--ui-page-title);
   line-height: 1.3;
   color: var(--ui-ink);
@@ -83,7 +83,7 @@
   .preparation-book, .prep-import, .image-review-panel, .lesson-scope, .lesson-add-words,
   .task-card, .game-stage, .lesson-content, .checkpoint-card, .sentence-lesson, .sentence-intro,
   .reward-main-card, .quest-question, .quest-scope-summary, .quest-learning-needed,
-  .quest-review-card, .quest-finish, .assessment-card) {
+  .quest-review-card, .assessment-card) {
   min-width: 0;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-panel-radius);
@@ -148,7 +148,7 @@
   border-radius: var(--ui-control-radius);
   background: var(--ui-accent);
   color: white;
-  box-shadow: 0 3px 0 var(--ui-accent-edge);
+  box-shadow: var(--ui-button-shadow);
 }
 
 .app :is(.hub-start, .picker-start, .growth-primary, .sentence-primary, .quest-primary,
@@ -176,12 +176,12 @@
 
 .app :is(button, summary, input, select, textarea, a):focus-visible,
 dialog :is(button, summary, input, select, textarea, a):focus-visible {
-  outline: 3px solid var(--ui-focus);
-  outline-offset: 3px;
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: var(--ui-focus-width);
 }
 
-.app :is(.studio-tabs, .parent-record-tabs, .growth-module-nav, .growth-word-filters, .badge-view-tabs,
-  .companion-filters, .picker-filters, .book-game-filter, .prep-review-filters, .image-review-filters, .ui-tabs) {
+.app :is(.studio-tabs, .growth-word-filters,
+  .picker-filters, .book-game-filter, .prep-review-filters, .image-review-filters, .ui-tabs) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -191,8 +191,8 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   background: var(--ui-surface-soft);
 }
 
-.app :is(.studio-tabs, .parent-record-tabs, .growth-module-nav, .growth-word-filters, .growth-page .badge-view-tabs,
-  .companion-filters, .picker-filters, .book-game-filter, .parent-studio .prep-review-filters, .parent-studio .image-review-filters, .ui-tabs) > button {
+.app :is(.studio-tabs, .growth-word-filters,
+  .picker-filters, .book-game-filter, .parent-studio .prep-review-filters, .parent-studio .image-review-filters, .ui-tabs) > button {
   flex: 1 1 auto;
   min-height: var(--ui-touch);
   padding: 8px 12px;
@@ -206,8 +206,8 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   white-space: normal;
 }
 
-.app :is(.studio-tabs, .parent-record-tabs, .growth-module-nav, .growth-word-filters, .growth-page .badge-view-tabs,
-  .companion-filters, .picker-filters, .book-game-filter, .parent-studio .prep-review-filters, .parent-studio .image-review-filters, .ui-tabs)
+.app :is(.studio-tabs, .growth-word-filters,
+  .picker-filters, .book-game-filter, .parent-studio .prep-review-filters, .parent-studio .image-review-filters, .ui-tabs)
   > button:is([aria-pressed="true"], [aria-current="page"], .active) {
   border-color: var(--ui-line);
   background: var(--ui-surface);
@@ -275,9 +275,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 }
 
 .ui-progress-summary strong { font-size: 18px; color: var(--ui-accent-edge); }
-.ui-progress-track { height: 8px; overflow: hidden; border-radius: 999px; background: var(--ui-line); }
-.ui-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); transition: width .25s ease; }
-
 .ui-task-heading {
   display: flex;
   justify-content: space-between;
@@ -399,7 +396,7 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 .app .quest-picture-hint { margin: var(--ui-space-3) 0 0; }
 .app .quest-picture-hint img { max-height: 148px; border-radius: var(--ui-control-radius); }
 .app .quest-recorder { min-height: 0; padding-block: var(--ui-space-4); }
-.app .quest-mic-button:not(.is-recording) { background: var(--ui-accent); box-shadow: 0 3px 0 var(--ui-accent-edge); }
+.app .quest-mic-button:not(.is-recording) { background: var(--ui-accent); box-shadow: var(--ui-button-shadow); }
 .app .quest-mic-button { border-radius: var(--ui-panel-radius); }
 .app .quest-mic-button > span { font-size: var(--ui-body); }
 .app .quest-recording-limit { color: var(--ui-muted); font-size: var(--ui-caption); }
@@ -425,11 +422,8 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 .app .quest-resume-copy > small, .app .quest-plan-card.is-primary .quest-plan-copy > p { color: var(--ui-muted); }
 .app .quest-resume-progress { background: var(--ui-line); }
 .app .quest-resume-progress > span { background: var(--ui-accent); }
-.app .quest-resume-action, .app .quest-plan-card.is-primary .quest-primary { background: var(--ui-accent); color: white; box-shadow: 0 3px 0 var(--ui-accent-edge); }
+.app .quest-resume-action, .app .quest-plan-card.is-primary .quest-primary { background: var(--ui-accent); color: white; box-shadow: var(--ui-button-shadow); }
 .app .quest-plan-card.is-primary .quest-primary:hover:enabled { background: var(--ui-accent-hover); }
-.app .quest-finish { padding: var(--ui-panel-padding); margin: 0; }
-.app .quest-finish-art { margin-bottom: var(--ui-space-4); }
-.app .quest-finish-art > span { display: none; }
 
 .app .assessment-nav { margin: 0 0 var(--ui-space-6); max-width: none; flex-wrap: wrap; }
 .app .assessment-nav .ui-tabs { flex: 0 1 auto; }
@@ -454,7 +448,7 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   .book-practice-intro, .book-practice-status p, .book-practice-heading p,
   .book-game-scope p, .book-game-featured p, .book-game-kind > small,
   .quest-selection-footer span, .quest-stage-details > p, .quest-take-ready,
-  .quest-history-list small, .quest-processing small, .task-waiting, .task-feedback,
+  .quest-history-list small, .task-feedback,
   .intro-status, .introduction-phase, .introduction-message, .oral-practice-heading,
   .oral-message, .prep-material-status, .prep-confirm-hint, .review-card-actions button,
   .parent-save-row > span, .parent-footer, .pack-editor-row label) {
@@ -515,6 +509,13 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 
 .app .parent-studio .pack-error { color: var(--ui-warning); }
 
+.modal-backdrop .modal:is(.parent-pin-modal,.badge-detail) {
+  width: min(100%, 480px);
+  max-width: 100%;
+  padding: var(--ui-panel-padding);
+  gap: var(--ui-space-3);
+}
+.modal-backdrop .modal:is(.parent-pin-modal,.badge-detail)>* { flex-shrink: 0; }
 /* Shared dialog surfaces. Full-window views retain their own scroll containers. */
 :is(.parent-pin-modal, .flow-pause-dialog, .quest-pause-modal, .task-help-dialog, .badge-detail, .audio-check-dialog, .image-review-modal, .edit-word-modal) {
   max-width: calc(100% - 2 * var(--ui-gutter));
@@ -561,10 +562,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 }
 
 @media (min-width: 901px) and (max-height: 719px) {
-  .app .parent-studio:has(.prep-import, .pack-editor, .image-review-panel) {
-    --ui-page-top: 20px;
-    --ui-panel-padding: 24px;
-  }
   .app .parent-studio:has(.prep-import, .pack-editor, .image-review-panel) .parent-space-heading {
     min-height: 48px;
     margin: var(--ui-space-3) 0;
@@ -584,10 +581,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
     align-items: baseline;
     flex-wrap: wrap;
     gap: 4px var(--ui-space-3);
-  }
-  .app .sentence-shell {
-    --ui-page-top: 20px;
-    --ui-panel-padding: 24px;
   }
   .sentence-shell .ui-activity-nav,
   .sentence-lesson > .ui-task-heading { margin-bottom: var(--ui-space-4); }
@@ -624,7 +617,7 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   .app .quest-resume-copy { max-width: none; }
   .app .quest-resume-card, .app .quest-plan-card.is-primary { min-height: 0; padding: var(--ui-panel-padding); }
   .app .quest-resume-copy > strong { font-size: var(--ui-section-title); }
-  .app .quest-resume-card .quest-plan-pictures, .app .quest-plan-card .quest-plan-pictures { display: none; }
+
   .app .reward-focused-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .app .reward-focused-hero > div:first-child { display: contents; }
   .app .reward-focused-hero h1 { grid-area: 1 / 1; }
@@ -737,8 +730,9 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   box-shadow: none;
 }
 .app .hub-single-task .hub-feature {
-  border-color: #d9d7f5;
-  background: linear-gradient(120deg, #f0efff, #fafaff 56%, var(--ui-surface));
+  box-shadow: var(--ui-shadow);
+  border-color: transparent;
+  background: linear-gradient(117deg, var(--ui-accent-soft), var(--ui-surface) 82%);
 }
 .app .hub-single-task .hub-current-top:empty { display: none; }
 .app .hub-single-task .hub-current-main {
@@ -782,7 +776,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 .app .hub-single-task .hub-option:hover:enabled,
 .app .book-game-kind:hover:enabled { border-color: var(--ui-focus); background: var(--ui-accent-soft); }
 .app .hub-single-task .hub-new-choice { margin-block: var(--ui-space-3); padding: var(--ui-space-3) var(--ui-space-6); }
-.app .hub-single-task .hub-adjustment-actions button { min-height: var(--ui-touch); }
 .app .book-practice-card > .hub-outline-button,
 .app .book-game-random .hub-outline-button { width: fit-content; }
 .app .book-game-scope { border-radius: var(--ui-control-radius); }
@@ -790,17 +783,11 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 
 /* Consistent task edge across exercises, short sentences, games and test. */
 .app :is(.sentence-study-footer, .quest-selection-actions, .quest-submit-row,
-  .reward-focused-actions, .quest-finish-actions, .pack-editor-actions.ui-action-bar) {
+  .reward-focused-actions, .pack-editor-actions.ui-action-bar) {
   padding-top: var(--ui-space-4);
   border-top: 1px solid var(--ui-divider);
 }
 .app .reward-focused .reward-focused-actions { width: 100%; margin-top: var(--ui-space-6); }
-.app .quest-finish { width: min(100%, 720px); margin-inline: auto; text-align: left; }
-.app .quest-finish-art { float: inline-end; margin: 0; background: none; }
-.app .quest-finish-art .mascot { width: 124px; height: 124px; }
-.app .quest-finish-art > span { display: none; }
-.app .quest-finish .quest-processing { margin: var(--ui-space-4) 0; }
-.app .quest-finish-actions { clear: both; }
 .app .quest-selection-actions { margin-top: var(--ui-space-4); }
 .app .quest-lobby .quest-word-selection {
   padding: var(--ui-panel-padding);
@@ -842,7 +829,20 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 .app .quest-question-actions .ui-action-controls { justify-content: space-between; width: 100%; }
 .app .quest-question-actions .ui-action-controls > .quest-primary { margin-inline-start: auto; }
 .app .quest-review-card .quest-submit-row { margin-top: var(--ui-space-3); }
-.app .quest-review-card .quest-answer-groups { margin-bottom: 0; }
+.app .quest-review-card .quest-answer-groups {
+  margin-bottom: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.app .quest-answer-group > div > .quest-draft-answer {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-body);
+  color: var(--ui-ink);
+}
+.quest-draft-heard { font-size: max(14px, var(--ui-caption)); color: var(--ui-muted); }
+.quest-review-card .quest-answer-group button { flex-shrink: 0; }
 
 .app .waiting-card {
   width: min(720px, calc(100% - 2 * var(--ui-gutter)));
@@ -890,10 +890,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
 }
 
 .app .ui-task-heading :is(h1, p) { overflow-wrap: anywhere; }
-.app .unified-task .task-card > .ui-task-heading {
-  padding-bottom: var(--ui-space-3);
-  border-bottom: 1px solid var(--ui-divider);
-}
 .app :is(.task-action-row, .quest-question-actions, .game-action-bar) :is(.task-skip, .quest-skip, .game-skip) {
   color: var(--ui-muted);
   font-size: var(--ui-caption);
@@ -925,7 +921,6 @@ dialog :is(button, summary, input, select, textarea, a):focus-visible {
   .app .hub-single-task :is(.hub-round-test, .hub-current-action) > :is(.hub-start, .hub-outline-button) { width: 100%; }
   .app .hub-single-task .hub-feature { padding: var(--ui-panel-padding); }
   .ui-action-context { flex-basis: 100%; }
-  .app .quest-finish-art .mascot { width: 80px; height: 80px; }
 }
 @media (max-width: 480px) {
   .app .ui-action-controls { width: 100%; }

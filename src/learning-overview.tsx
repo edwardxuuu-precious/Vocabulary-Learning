@@ -1,3 +1,4 @@
+import {PagedList} from './ui-details';
 import { entryRecommendation } from '../shared/entry-recommendation';
 import { newWordFlowCoverage } from '../shared/new-word-flow';
 import { currentActivity } from '../shared/game-plan';
@@ -27,24 +28,48 @@ export function LearningOverview({ state }: { state: AppState }) {
   const shown = rows.filter(row => (filter === 'all' || (filter === 'due' ? row.due : row.total > 0)) && `${row.word.term} ${row.word.meaning}`.toLowerCase().includes(query.trim().toLowerCase()));
   const showSpelling = state.settings.spellingEnabled || state.attempts.some(attempt => attempt.skill === 'spell');
   return <section className="parent-panel learning-overview" aria-labelledby="learning-overview-title">
-    <div className="panel-heading"><div><h2 id="learning-overview-title">每个单词，练到哪一步了</h2><p className="muted">认、听、读分别查看；独立答对、已录待核验和跳过分别记录。</p></div></div>
+    <div className="panel-heading"><div><h2 id="learning-overview-title">每个单词，练到哪一步了</h2> </div></div>
     <div className="learning-statistics">
       <div><span>练习过的词</span><strong>{rows.filter(row => row.total > 0).length}</strong></div>
       <div><span>有独立答对记录</span><strong>{rows.filter(row => row.recognize.independent || row.listen.independent || row.recall.independent || row.spell.independent).length}</strong></div>
       <div><span>到期待复习</span><strong>{rows.filter(row => row.due).length}</strong></div>
     </div>
-    <div className="review-plan-summary"><h3>每日任务量</h3>{state.activeSession&&activity&&<p>当前安排：{learningDecisionReason(state.activeSession,activity)}。新轮次方式：{state.settings.learningStrategy==='classic'?'原有顺序':'分段回忆'}；已开始的轮次保留原计划。</p>}{currentTasks && <p>本轮固定 {currentTasks.total} 个小任务，已完成 {currentTasks.completed} 个；设置变化不改写本轮计划。</p>}<p>学习入口：{learn.resume?`继续原来的 ${learn.resume.wordIds.length} 词推荐`:learn.description}。复习入口：{review.resume?`继续原来的 ${review.resume.wordIds.length} 词推荐`:review.description}。两个入口沿用各自约 {state.settings.sessionMinutes} 分钟预算；旧轮次不重新排题。</p>{review.deferredReviewCount>0&&<p>另有 {review.deferredReviewCount} 个到期词留在后续推荐。</p>}</div>
-    {!!coverage.length&&<details className="review-plan-summary"><summary>查看本轮新词流程覆盖</summary><p>只检查教学环节和保留目标，不代表孩子已理解或记住。</p><ul>{coverage.map(row=><li key={row.wordId}>{state.words.find(word=>word.id===row.wordId)?.term}：{row.hasIntroduction?'认识图、音和词义':'缺认识环节'} → {row.hasUnderstanding?'听音与认义':'缺理解环节'} → {row.hiddenRecall?'先自己回忆，按需示范':'检查回忆题面'}；{row.interveningTasks?`回忆前隔有 ${row.interveningTasks} 个其他词任务`:'单词段不虚构隔项'}；{row.allGoalsPreserved?'完整目标保留':'目标待检查'}。</li>)}</ul></details>}
-    <p className="panel-footnote">“独立答对”表示该次练习未使用提示，不代表长期掌握。朗读录音仅表示已录，读对需家长在挑战测试中核验；不会自动判对或评分。跟读与跳过不计独立掌握；复习先补答错、提示或跳过的维度。</p>
+    <details className="review-plan-summary ui-fold">
+      <summary>每日安排 · 每轮约 {state.settings.sessionMinutes} 分钟</summary>
+      <dl className="ui-key-values">
+        {state.activeSession&&activity&&<div><dt>当前任务</dt><dd>{learningDecisionReason(state.activeSession,activity)}</dd></div>}
+        {currentTasks&&<div><dt>本轮进度</dt><dd>{currentTasks.completed} / {currentTasks.total} 个小任务</dd></div>}
+        <div><dt>新轮次</dt><dd>{state.settings.learningStrategy==='classic'?'原有顺序':'分段回忆'}，已开始的轮次保留原计划。</dd></div>
+        <div><dt>学习</dt><dd>{learn.resume?`继续上次 ${learn.resume.wordIds.length} 词`:learn.description}</dd></div>
+        <div><dt>复习</dt><dd>{review.resume?`继续上次 ${review.resume.wordIds.length} 词`:review.description}
+          {review.deferredReviewCount>0&&<> · 另有 {review.deferredReviewCount} 个到期词留到以后</>}</dd></div>
+      </dl>
+    </details>
+    {!!coverage.length&&<details className="review-plan-summary ui-fold">
+      <summary>本轮新词安排 · {coverage.length} 词</summary>
+      <p>检查认识、理解、独立回忆和练习目标，仅反映教学安排。</p>
+      <PagedList items={coverage} label="本轮安排分页">{page=><dl className="ui-key-values">{page.map(row=>{
+        const missing=[!row.hasIntroduction&&'认识',!row.hasUnderstanding&&'理解',!row.hiddenRecall&&'回忆',!row.allGoalsPreserved&&'目标'].filter(Boolean);
+        return <div key={row.wordId}><dt lang="en">{state.words.find(word=>word.id===row.wordId)?.term}</dt>
+          <dd>{missing.length?`需检查 ${missing.join('、')}`:'环节齐全'} · 回忆前间隔 {row.interveningTasks} 个任务</dd></div>;
+      })}</dl>}</PagedList>
+    </details>}
+    <details className="review-plan-summary ui-fold"><summary>练习成绩和复习规则</summary>
+      <dl className="ui-key-values">
+        <div><dt>独立答对</dt><dd>本次没用提示。跟读、跳过和仅录音不计入独立答对。</dd></div>
+        <div><dt>口头测评</dt><dd>需有正式测试判定。待核验的录音单独列出。</dd></div>
+        <div><dt>到期复习</dt><dd>每天最多 {state.settings.dailyReviewWords} 词，优先补练答错、提示或跳过的项目，其次按到期时间安排。</dd></div>
+        <div><dt>学习范围</dt><dd>只安排已启用、图片已审核的词，受本轮任务量限制。</dd></div>
+      </dl>
+    </details>
     <div className="learning-filters"><label htmlFor="learning-search">查找单词<input id="learning-search" type="search" placeholder="英文或中文" value={query} onChange={event => setQuery(event.target.value)} /></label><div role="group" aria-label="筛选学习记录">{([{ id: 'all', label: '全部单词' }, { id: 'practiced', label: '练习过' }, { id: 'due', label: '待复习' }] as const).map(item => <button key={item.id} className={filter === item.id ? 'active' : ''} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div></div>
     <p className="learning-table-hint">左右滑动表格，查看完整学习记录。</p>
-    <div className="learning-table-wrap" role="region" aria-label="逐词学习记录" tabIndex={0}><table className="learning-table"><thead><tr><th scope="col">单词</th><th scope="col">认 · 英文认义</th><th scope="col">听 · 听音辨义</th><th scope="col">读 · 独立朗读</th><th scope="col">看图回忆</th>{showSpelling && <th scope="col">拼写</th>}<th scope="col">练习记录</th><th scope="col">复习安排</th></tr></thead><tbody>{shown.map(row => <tr key={row.word.id}>
+    <PagedList key={filter+query} label="练习记录分页" items={shown}>{page=><div className="learning-table-wrap" role="region" aria-label="逐词学习记录" tabIndex={0}><table className="learning-table"><thead><tr><th scope="col">单词</th><th scope="col">认 · 英文认义</th><th scope="col">听 · 听音辨义</th><th scope="col">读 · 独立朗读</th><th scope="col">看图回忆</th>{showSpelling && <th scope="col">拼写</th>}<th scope="col">练习记录</th><th scope="col">复习安排</th></tr></thead><tbody>{page.map(row => <tr key={row.word.id}>
       <th scope="row"><strong>{row.word.term}</strong><small>{row.word.meaning}</small>{row.historicalTotal > 0 && <small>旧义项历史 {row.historicalTotal} 次</small>}{!row.available && <small>未启用或图片待准备</small>}</th>
       <td><SkillObservation result={{...row.recognize,attempts:row.goals.recognize.attempts}} />{row.goals.recognize.verified>0&&<small>认词测试已通过</small>}</td><td><SkillObservation result={row.listen} /></td><td>{row.goals.read.recorded?<><strong>已录 {row.goals.read.recorded} 次</strong><small>{row.goals.read.verified?'朗读测试已核验通过':'待核验，不自动判对'}</small></>:<span className="observation-empty">尚未录音</span>}{row.goals.read.skipped>0&&<small>跳过 {row.goals.read.skipped} 次，待补练</small>}</td><td>{row.recallEvidence.recorded?<><strong>已录 {row.recallEvidence.recorded} 次</strong><small>未听示范 {row.recallEvidence.unprompted} 次 · 帮助后 {row.recallEvidence.helped} 次</small><small>{row.recallEvidence.verified?'回忆测试已核验通过':'未判对，需正式核验'}</small></>:<SkillObservation result={row.recall} />}{row.recallEvidence.skipped>0&&<small>跳过 {row.recallEvidence.skipped} 次</small>}</td>{showSpelling && <td><SkillObservation result={row.spell} /></td>}
       <td><strong>{row.total} 次尝试</strong><small>有提示答对 {row.hintedCorrect} 次</small><small>跟练 / 体验 {row.practiceOnly} 次</small></td>
       <td>{!row.available ? <span className="observation-empty">暂不进入学习</span> : row.nextDue === undefined ? '开始练习后安排' : <><strong className={row.due ? 'review-due' : ''}>{row.due ? '待复习' : '下次复习'}</strong><small>{dueDate(row.nextDue)}</small></>}</td>
-    </tr>)}</tbody></table></div>
+    </tr>)}</tbody></table></div>}</PagedList>
     {!shown.length && <p className="empty-text">{rows.length ? '没有符合条件的单词。' : '还没有词表，请先在词书工坊导入。'}</p>}
-    <p className="panel-footnote">复习日期使用与今日调度相同的计算；旧词只练到期技能。每日最多复习 {state.settings.dailyReviewWords} 个词，并受小任务上限约束；到期弱项优先，同优先级按到期日期安排。未启用的词书与待审核图片不进入今日安排。原始历史会随备份保存。</p>
   </section>;
 }

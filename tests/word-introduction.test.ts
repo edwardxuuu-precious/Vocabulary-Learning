@@ -29,6 +29,23 @@ test('narration automatically completes exposure once after English/Chinese/Engl
   await h.controller.resume(); await h.controller.replay(); assert.equal(h.completions(), 1);
 });
 
+test('manual word replay uses a single cached teaching pronunciation and manual advance settles only once', async () => {
+  const first = deferred<boolean>(), save = deferred<boolean>();
+  let calls = 0;
+  const h = harness(() => ++calls === 1 ? first.promise : Promise.resolve(true), true, () => save.promise);
+  const narration = h.controller.resume();
+  await h.controller.listenWord();
+  assert.equal(h.audio.length, 2);
+  assert.deepEqual(h.audio[0], h.audio[1]);
+  assert.equal(h.audio[1].teachingWord, true);
+  assert.equal(h.completions(), 0);
+  const next = h.controller.advance(), repeated = h.controller.advance();
+  assert.equal(h.completions(), 1);
+  first.resolve(true); save.resolve(true);
+  await Promise.all([narration, next, repeated]);
+  assert.equal(h.completions(), 1);
+});
+
 test('failed audio shows its real status and automatically continues with timed visuals', async () => {
   const h = harness(async () => false); await h.controller.resume();
   assert.deepEqual(h.events.filter(event => event.startsWith('visual-delay')), ['visual-delay:1400', 'visual-delay:2200', 'visual-delay:1400', 'visual-delay:2200']);

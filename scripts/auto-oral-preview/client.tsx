@@ -33,20 +33,33 @@ const analysisUnavailable: Result = {verdict: 'retry', issue: 'analysis', detail
 function feedbackLabel(result: Result, phrase = false) {
   if (result.issue === 'recording' || result.detail === '这次录到的声音太少。') return '这次没录清';
   if (result.issue === 'analysis') return '这次没能判定';
-  if (result.recognizedWord) return `听到了 ${result.recognizedWord}`;
   if (phrase && result.verdict === 'pass') return '句中读音已确认';
   if (phrase && result.verdict === 'pending') return '本次未确认';
-  if (result.verdict === 'practice') return '这次没读对';
-  if (result.verdict === 'pending') return '稍后再读';
-  if (result.verdict === 'retry') return '这次读音还不能确认';
+  if (result.verdict === 'pending') return '已安排复测';
   return verdictName[result.verdict];
 }
 
+function ReadingFeedback({result, phrase}: {result: Result; phrase: boolean}) {
+  const {verdict, issue, hint, detail} = result;
+  const unclear = !phrase && !issue && (verdict === 'retry' || verdict === 'pending');
+  const guidance = issue || (phrase && verdict !== 'pass') ? detail
+    : unclear && verdict === 'pending' ? '已安排复测' : verdict === 'pass' ? hint : undefined;
+  return <>
+    <p className="five-feedback" data-verdict={verdict} data-issue={issue}>
+      {verdict === 'pass' && <ChallengeIcon name="check"/>}
+      {unclear ? '没听清' : feedbackLabel(result, phrase)}
+    </p>
+    {guidance && <p className="five-feedback-detail">{guidance}</p>}
+  </>;
+}
+
 function ReadingEvidence({result}: {result: Result}) {
+  const {recognizedWord, wordCandidate} = result;
   const sounds = result.childReview?.heard || result.heard;
-  if (!result.wordCandidate && !sounds) return null;
+  if (!recognizedWord && !wordCandidate && !sounds) return null;
   return <div className="five-reading-evidence">
-    {result.wordCandidate && <p>整词识别候选 <strong lang="en">{result.wordCandidate}</strong></p>}
+    {recognizedWord && <p>识别到的词 <strong lang="en">{recognizedWord}</strong></p>}
+    {wordCandidate && wordCandidate !== recognizedWord && <p>整词识别候选 <strong lang="en">{wordCandidate}</strong></p>}
     {sounds && <p>{result.childReview?.heard ? '儿童模型听到的音' : '听到的音'} <strong lang="en">{sounds}</strong></p>}
   </div>;
 }
@@ -118,7 +131,10 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
   const feedback = phase === 'idle' ? issue ?? shown : undefined;
   const finished = opened && round !== undefined && !term;
   const waiting = phase === 'judging' || phase === 'finishing';
-  const mayContinue = shown && (shown.verdict !== 'retry' || round?.retest);
+  const mayContinue = Boolean(shown && (shown.verdict !== 'retry' || round?.retest));
+  const mayRetryWrong = shown?.verdict === 'practice' && round?.takes === 1;
+  const retryNow = phase === 'idle' && Boolean(issue || mayRetryWrong || (shown && !mayContinue));
+  const mayDefer = !mayContinue && Boolean(issue || shown?.verdict === 'retry');
 
   const showResult = (target: Term, result: Result, advance = false) => {
     const active = current.current;
@@ -134,7 +150,8 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
   };
 
   const begin = async (target: Term) => {
-    if (take.current) return;
+    const active = current.current;
+    if (take.current || !active || active.sequence[active.cursor] !== target || active.takes >= 2) return;
     const controller = new AbortController();
     const entry: Take = {controller};
     take.current = entry;
@@ -185,11 +202,12 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
 
   const next = () => {
     const active = current.current;
-    if (!active || !term || !mayContinue || active.sequence[active.cursor] !== term) return;
+    if (take.current || !active || !term || !mayContinue || active.sequence[active.cursor] !== term) return;
     if (shown?.verdict === 'retry') {
       park(term);
       return;
     }
+    setIssue(undefined);
     change({...active, cursor: active.cursor + 1, takes: 0});
   };
   const park = (target: Term) => {
@@ -231,8 +249,8 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
     else start();
   };
   useEffect(() => {
-    if (phase === 'idle' && opened && mayContinue) action.current?.focus({preventScroll: true});
-  }, [shown, phase, opened, mayContinue]);
+    if (opened && feedback) action.current?.focus({preventScroll: true});
+  }, [feedback, opened]);
 
   return <main className="child-challenge five-oral" style={{'--learning-scene': 'url("/trial/background")'} as CSSProperties}>
     <div className="quest-shell five-shell">
@@ -263,40 +281,42 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
             <div className={phrase ? 'quest-word five-phrase' : 'quest-word'}><strong lang="en">{phrase ?? term}</strong></div>
             <div className="five-mic">
               <div className="five-feedback-slot" role="status" aria-live="polite">
-                {waiting ? <p className="five-feedback">{phase === 'finishing' ? '正在结束录音…' : '正在判断…'}</p> : feedback && (
-                  <p className="five-feedback" data-verdict={feedback.verdict}>
-                    {feedback.verdict === 'pass' && <ChallengeIcon name="check"/>}
-                    {feedbackLabel(feedback, Boolean(phrase))}
-                  </p>
-                )}
-                {feedback && (feedback.hint || feedback.verdict !== 'pass') &&
-                  <p className="five-feedback-detail">{feedback.hint ?? feedback.detail}</p>}
-                {feedback && feedback.verdict !== 'pass' && <ReadingEvidence result={feedback}/>}
+                {waiting ? <p className="five-feedback">{phase === 'finishing' ? '正在结束录音…' : '正在判断…'}</p>
+                  : feedback && <ReadingFeedback result={feedback} phrase={Boolean(phrase)}/>}
               </div>
-              {mayContinue ? <button ref={action} type="button" className="quest-button quest-primary" onClick={next}>
-                {round.cursor + 1 === round.sequence.length ? '查看结果' : '下一词'}<ChallengeIcon name="arrow"/>
-              </button> : !waiting && <>
+              {phase === 'idle' && (mayContinue || retryNow) ? <div className="five-answer-actions">
+                {retryNow && <button ref={action} type="button" className="quest-button quest-primary" onClick={() => void begin(term)}>
+                  {issue ? '重新录音' : '再读一次'}
+                </button>}
+                {mayContinue && <button ref={retryNow ? undefined : action} type="button"
+                  className={retryNow ? 'ui-secondary' : 'quest-button quest-primary'} onClick={next}>
+                  {round.cursor + 1 === round.sequence.length ? '查看结果' : '下一词'}
+                  {!retryNow && <ChallengeIcon name="arrow"/>}
+                </button>}
+                {mayDefer && <button type="button" className="ui-secondary" onClick={() => park(term)}>稍后复测</button>}
+              </div> : !waiting && <>
                 <button type="button" className={`quest-mic-button${phase === 'recording' ? ' is-recording' : ''}`} disabled={phase === 'opening'}
                   onClick={() => phase === 'recording' ? take.current?.capture?.stop() : void begin(term)}>
                   <ChallengeIcon name={phase === 'recording' ? 'stop' : 'mic'}/>
-                  <span>{phase === 'recording' ? '说完了' : phase === 'opening' ? '正在打开' : issue ? '重新录音' : shown ? '再读一次' : '开始录音'}</span>
+                  <span>{phase === 'recording' ? '说完了' : phase === 'opening' ? '正在打开' : '开始录音'}</span>
                 </button>
                 {phase === 'recording' && <>
                   <meter className="five-level" aria-label="收音音量" min={0} max={1} value={level}/>
                   <p className="five-recording-status">{phrase ? '说完停一下，或点「说完了」。' : '最多录 20 秒，读完点「说完了」。'}</p>
                 </>}
               </>}
+              {feedback?.verdict === 'practice' && (feedback.recognizedWord || feedback.hint) && <details className="five-answer-details">
+                <summary>识别详情</summary>
+                {feedback.recognizedWord && <p>系统听到 <strong lang="en">{feedback.recognizedWord}</strong></p>}
+                {feedback.hint && <p>{feedback.hint}</p>}
+              </details>}
             </div>
           </div>
-          {!mayContinue && <footer className="five-question-actions">
+          {!mayContinue && !mayDefer && <footer className="five-question-actions">
             <button type="button" className="ui-secondary" disabled={waiting} onClick={() => {
-              if (issue || shown?.verdict === 'retry') {
-                park(term);
-              } else {
-                stopCapture();
-                showResult(term, {verdict: 'skipped', detail: '本词已跳过。'}, true);
-              }
-            }}>{issue || shown?.verdict === 'retry' ? '稍后复测' : '先跳过'}</button>
+              stopCapture();
+              showResult(term, {verdict: 'skipped', detail: '本词已跳过。'}, true);
+            }}>先跳过</button>
           </footer>}
         </section>
       </>}
@@ -320,14 +340,15 @@ function Preview({setup, phrase}: {setup: Setup; phrase?: string}) {
         <section className="five-entry five-report" aria-label="逐词判定">
           {rows.map(row => <details key={row.term}>
             <summary><strong lang="en">{row.term}</strong> <span className="five-mark" data-verdict={row.latest.verdict}>
-              {row.latest.recognizedWord ? '已识别 · 读音待确认' : phrase && row.latest.verdict === 'pass' ? '句中已确认' : verdictName[row.latest.verdict]}
+              {phrase && row.latest.verdict === 'pass' ? '句中已确认' : verdictName[row.latest.verdict]}
             </span></summary>
             <ol>
               {row.tries.map((result, index) => <li key={index}>
-                <strong>{verdictName[result.verdict]}</strong>
+                <strong>{feedbackLabel(result, Boolean(phrase))}</strong>
                 <p>{result.detail}</p>
                 <ReadingEvidence result={result}/>
-                {result.childReview && <p>{result.childReview.supported ? '儿童模型补判通过' : '儿童模型仍未确认'}</p>}
+                {result.childReview && !result.childReview.differentWord &&
+                  <p>{result.childReview.supported ? '儿童模型补判通过' : '儿童模型仍未确认'}</p>}
                 {setup.childReview && result.elapsedMs !== undefined && <p>判定用时 {(result.elapsedMs / 1000).toFixed(2)} 秒</p>}
               </li>)}
             </ol>

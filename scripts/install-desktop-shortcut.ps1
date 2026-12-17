@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $taskRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$taskIcon = Join-Path $PSScriptRoot 'desktop\playroom-simple.ico'
+$taskIcon = Join-Path $taskRoot 'public\assets\brand\playroom-wings-v1.ico'
 $taskLauncher = Join-Path $PSScriptRoot 'launch-desktop.ps1'
 if (-not (Test-Path -LiteralPath $taskIcon -PathType Leaf)) { throw 'The application icon is missing.' }
 if (-not (Test-Path -LiteralPath $taskLauncher -PathType Leaf)) { throw 'The desktop launcher is missing.' }
@@ -22,4 +22,11 @@ $taskShortcut.IconLocation = $taskIcon + ',0'
 $taskShortcut.Description = $taskDescription
 $taskShortcut.WindowStyle = 7
 $taskShortcut.Save()
+# Refresh this shortcut only. Explorer can otherwise show its cached icon.
+if (-not ('Playroom.ShortcutChange' -as [type])) {
+  $taskMethod = '[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling=true)]
+    public static extern void SHChangeNotify(int eventId, uint flags, string path, System.IntPtr unused);'
+  Add-Type -Namespace Playroom -Name ShortcutChange -MemberDefinition $taskMethod
+}
+[Playroom.ShortcutChange]::SHChangeNotify(0x2000, 0x1005, $taskShortcutPath, [IntPtr]::Zero)
 Write-Host ('Desktop shortcut: ' + $taskShortcutPath)

@@ -1,0 +1,6 @@
+{
+  "and": { "phones": "ænd" },
+  "we": { "phones": "wiː." },
+  "up": { "phones": "ðə wɜɹd ɪz. ʌp.", "lastWord": true },
+  "see": { "phones": "ðə wɜɹd ɪz. si.", "lastWord": true }
+}
